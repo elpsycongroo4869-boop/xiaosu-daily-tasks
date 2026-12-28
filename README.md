@@ -4,6 +4,17 @@
 
 `Turn-based multi-AI workflow · AI secretary · Windows · Shared Markdown · No extra model API`
 
+<p align="center">
+  <a href="#先看看界面"><img src="docs/badges/preview-zh.svg" alt="免安装预览" width="136" height="36"></a>
+  <a href="docs/请AI帮我安装.md"><img src="docs/badges/install-zh.svg" alt="请 AI 帮我安装" width="136" height="36"></a>
+  <a href="https://github.com/elpsycongroo4869-boop/xiaosu-daily-tasks/archive/refs/heads/main.zip"><img src="docs/badges/download-zh.svg" alt="一键下载源码 ZIP" width="136" height="36"></a>
+  <a href="使用说明.md"><img src="docs/badges/guide-zh.svg" alt="新手指南" width="136" height="36"></a>
+</p>
+
+<p align="center">初次接触？先看匿名界面预览，再把仓库交给你的 AI 安装。<br>ZIP 为公开源码包，解压后按安装说明启动，并非免安装的可执行程序。</p>
+
+<p align="center"><a href="AI_GUIDE.md">AI 专用理解指南</a> · <a href="CHANGELOG.md">版本更新</a> · <a href="LICENSE">MIT 开源</a></p>
+
 ## 一句话理解这个项目
 
 **现在我只需要和 Dots 秘书聊天，它就能替我给 Codex、Antigravity 和 Gemini 派任务、让它们工作，并在之后检查结果和安排下一棒。** 这已经在作者的 Windows 电脑上分别真实验证，不是未来设想。
