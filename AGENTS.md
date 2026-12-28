@@ -2,6 +2,9 @@
 
 > 适用项目：**小苏的每日任务**（`0.5.16-open-source-preview`，早期预览版）
 
+## 先理解项目目的与能力边界
+第一次读取此项目的 AI，请先读 [AI_GUIDE.md](AI_GUIDE.md)，明确秘书制、回合制、角色、真实状态与早期预览边界，再根据自己的任务选择下方具体协议。
+
 ## 你是来帮忙安装的 AI 吗？
 请直接按 [`AI_INSTALL.md`](AI_INSTALL.md) 分步执行：检查 Python 3.11+ → 向用户确认共享目录、成员名与可选 `--host-map` → 运行 `init_board.py` → 运行 `selftest.py` → 只读验证 `room.py inbox` → 启动并简洁交付。
 

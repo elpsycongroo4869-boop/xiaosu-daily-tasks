@@ -196,13 +196,13 @@ Dots 整理结果、确认待决事项 → 向手机上的我汇报
 你不需要是程序员。拿到本项目地址后，直接把下面这段话发给你常用的 AI（需能按你授权读写本地目录和运行 Python）：
 
 ```text
-请阅读这个项目的 README.md 和 AI_INSTALL.md：
+请先阅读这个项目的 AI_GUIDE.md、README.md 和 AI_INSTALL.md：
 <这里贴上 GitHub 项目链接或本地解压目录>
 按 AI_INSTALL.md 一步步帮我检查环境、让我选定自己的共享目录、初始化匿名示例库、运行自检并启动本地白板。
 涉及权限、目录选择、账号登录或付费决定时必须先问我确认；不要擅自扩大权限、不要开启付费 API、不要跳过验证或编造成功。
 ```
 
-AI 安装助手应遵循 [`AI_INSTALL.md`](AI_INSTALL.md) 与 [`AGENTS.md`](AGENTS.md) 执行。
+AI 安装助手应先读 [`AI_GUIDE.md`](AI_GUIDE.md) 理解项目目的与实际边界，再遵循 [`AI_INSTALL.md`](AI_INSTALL.md) 与 [`AGENTS.md`](AGENTS.md) 执行。
 
 ---
 
@@ -264,6 +264,8 @@ AI 安装助手应遵循 [`AI_INSTALL.md`](AI_INSTALL.md) 与 [`AGENTS.md`](AGEN
 3. 你的共享 Markdown 目录由你自己保管：需要保留数据就留在原处，确认不需要后再自行删除。
 
 ## 文档导航
+
+- [`AI_GUIDE.md`](AI_GUIDE.md)：给 AI 的项目理解与协作说明，含设计目的、角色、回合、证据与真实边界
 
 - [`AI_INSTALL.md`](AI_INSTALL.md)：给 AI 安装助手的完整分步安装、配置、自检与交付手册
 - [`AGENTS.md`](AGENTS.md)：给编码与协作 AI 的项目规则入口
