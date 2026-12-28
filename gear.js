@@ -1,6 +1,6 @@
 /* Transparent model/gear scheduling UI for team cards and task details. */
 function grData(){
- return db.gear||{version:'0.5.16-open-source-preview',phases:['初期架构','核心开发','成熟维护'],members:{},tasks:{}};
+ return db.gear||{version:'0.5.21-open-source-preview',phases:['初期架构','核心开发','成熟维护'],members:{},tasks:{}};
 }
 
 function grMemberBadge(name){

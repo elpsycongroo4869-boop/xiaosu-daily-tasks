@@ -1,4 +1,4 @@
-/* V0.5.14 · archived metadata is fetched only after an explicit click. */
+/* V0.5.19 · archived metadata is fetched only after an explicit click. */
 function versionBox(name,g,history=null){
  const busy=!!(g.error||g.plan||g.holders.length)
  const card=(label,x,actions='')=>'<section class="wr-box"><div class="flex wrap"><strong>'+esc(label)+'</strong><b>'+esc(x?.version||'未指定')+'</b></div>'+

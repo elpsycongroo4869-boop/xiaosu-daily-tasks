@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import stat
 from member_hosts import load_hosts
+import prerequisites
 
 
 BOARD = '00_白板数据'
@@ -44,6 +45,32 @@ def _read(path, issues, optional=False):
     except (OSError, ValueError) as exc:
         if not (optional and isinstance(exc, FileNotFoundError)):
             issues.append(f'{path.name} 无法读取（{exc}）')
+        return ''
+
+
+def _read_frontmatter(path, issues):
+    """Read a Markdown header without materializing the body."""
+    try:
+        if not stat.S_ISREG(path.lstat().st_mode):
+            raise ValueError('不是普通文件')
+        with path.open('rb') as raw:
+            encoding = 'utf-16' if raw.read(2) in (b'\xff\xfe', b'\xfe\xff') else 'utf-8-sig'
+        with path.open(encoding=encoding, errors='surrogateescape') as stream:
+            if stream.readline(8).strip() != '---':
+                return ''
+            lines = ['---\n']
+            for _ in range(60):
+                line = stream.readline(16385)
+                if not line or len(line) > 16384:
+                    break
+                lines.append(line)
+                if line.strip() == '---':
+                    if any('\0' in item or re.search(r'[\udc80-\udcff]', item) for item in lines):
+                        raise ValueError('前言编码无效')
+                    return ''.join(lines).rstrip('\n')+'\n'
+            raise ValueError('前言未闭合或超出读取范围')
+    except (OSError, ValueError) as exc:
+        issues.append(f'{path.name} 前言无法读取（{exc}）')
         return ''
 
 
@@ -197,6 +224,8 @@ def _card(file, raw, match, issues, archived=False):
                 reports=[], notes=[], duplicate=False)
     if head.get('所属工程'):
         card['source_project']=head['所属工程']
+    if '前置任务' in head:
+        _apply_prerequisites(card, head['前置任务'], file, issues)
     return card
 
 
@@ -255,7 +284,8 @@ def _meeting(file, raw, issues, events):
         pass
     elif kind not in ('简报', '指令'):
         kind = '会议'
-    elif any(fields.get(k) for k in ('state', 'owner', 'mode')):
+    elif (any(fields.get(k) for k in ('state', 'owner', 'mode')) or
+          fields.get('action') in ('prerequisites','archive','cancel_task')):
         if when and re.fullmatch(r'T[0-9]+', task_id):
             events[task_id].append((when, file, fields))
         else:
@@ -264,10 +294,25 @@ def _meeting(file, raw, issues, events):
                 kind=kind, time=when, summary=fields.get('summary') or Path(file).stem, text=body, file=file)
 
 
+def _apply_prerequisites(task, value, file, issues):
+    try:
+        ids=prerequisites.parse(value)
+    except ValueError:
+        issues.append(f'{file} 的前置任务格式待核对')
+        task['prerequisite_error']=True
+        return
+    task.pop('prerequisite_error',None)
+    task.pop('prerequisites',None)
+    if ids:
+        task['prerequisites']=ids
+
+
 def _apply(task, events, issues):
     for when, file, fields in sorted(events):
         if when < task['created']:
             continue
+        if fields.get('action')=='prerequisites':
+            _apply_prerequisites(task, fields.get('prerequisites'), file, issues)
         for key, options in (('state', STATES), ('mode', MODES), ('owner', None)):
             value = fields.get(key)
             if not value:
@@ -278,7 +323,50 @@ def _apply(task, events, issues):
             task[key] = '' if key == 'owner' and value == '无' else value
 
 
-def snapshot(root: Path) -> dict:
+def _dependency_evidence(tasks, events):
+    active={t['id']:t for t in tasks}
+    evidence={}
+    for tid, journal in events.items():
+        task=active.get(tid)
+        terminal=None
+        last_state=None
+        for when, file, fields in sorted(journal):
+            if task and when<task['created']:
+                continue
+            if fields.get('action') in ('archive','cancel_task'):
+                terminal=fields
+            if fields.get('state') in STATES:
+                last_state=fields
+                terminal=None
+        if task:
+            if (not task['duplicate'] and task['state']=='已完成' and last_state and
+                last_state['state']=='已完成' and last_state.get('from') in ('主人',task['owner']) and
+                not terminal):
+                evidence[tid]={'completed':True}
+        elif terminal:
+            if terminal['action']=='cancel_task':
+                evidence[tid]={'cancelled':True}
+            elif (last_state and last_state['state']=='已完成' and
+                  last_state.get('from') in ('主人',last_state.get('owner'))):
+                evidence[tid]={'archived_complete':True}
+    return evidence
+
+
+def task_with_bodies(root, task, issues):
+    """Hydrate just one live task for inspection or exact handoff version checks."""
+    hydrated=[]
+    for note in task['notes']:
+        if not note['file'].startswith(ROOM+'/'):
+            hydrated.append(note)
+            continue
+        raw=_read(root/note['file'],issues)
+        if not raw:
+            return None
+        hydrated.append(_meeting(note['file'],raw,[],defaultdict(list)))
+    return dict(task,notes=hydrated)
+
+
+def snapshot(root: Path, *, current_only=False) -> dict:
     """Make a fresh, JSON-safe view. All file references are relative to root."""
     root = Path(root)
     issues, tasks, notes, archived = [], [], [], []
@@ -289,7 +377,8 @@ def snapshot(root: Path) -> dict:
     names = [m['name'] for m in members]
     secretary = _fields(first).get('秘书') or next(iter(names), '')
     host_members = load_hosts(root, names, issues)
-    for folder in (BOARD, ARCHIVE, ROOM):
+    folders = (BOARD, ROOM) if current_only else (BOARD, ARCHIVE, ROOM)
+    for folder in folders:
         for path in _files(root / folder, issues):
             file = path.relative_to(root).as_posix()
             match = CARD.fullmatch(path.stem) if folder != ROOM else None
@@ -302,7 +391,7 @@ def snapshot(root: Path) -> dict:
             if folder == BOARD and match:
                 # An unreadable second card still makes ID-based actions ambiguous.
                 counts[match[2].upper()] += 1
-            raw = _read(path, issues)
+            raw = _read_frontmatter(path, issues) if current_only and folder == ROOM else _read(path, issues)
             if not raw:
                 continue
             if match:
@@ -335,4 +424,4 @@ def snapshot(root: Path) -> dict:
         _apply(task, events[task_id], issues)
         task['updated'] = max([task['updated']] + [x['time'] for x in task['reports'] + task['notes']])
     return dict(tasks=tasks, members=members, issues=issues, notes=notes,
-                archived=archived, secretary=secretary, host_members=host_members)
+                archived=archived, secretary=secretary, host_members=host_members, prerequisite_evidence=_dependency_evidence(tasks,events))

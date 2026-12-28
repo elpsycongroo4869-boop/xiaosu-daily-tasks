@@ -1,4 +1,4 @@
-"""T022 (V0.5.8) · Lossless batch merge for unclaimed tasks of the same project, owner, and mode.
+"""Lossless batch merge for unclaimed tasks of the same project, owner, and mode.
 - Proactively detects unclaimed (state=='待接手', unverified claim, unlocked, non-batch) groups sharing (project, owner, mode).
 - Two-step workflow: plan() preview -> commit() with explicit confirm=True, exact version snapshot & parameter-verified idempotency key.
 - Write-first + mandatory verbatim read-back verification BEFORE moving source cards to 99_已归档/.
@@ -52,6 +52,9 @@ def _active_merged_tids(rows):
 
 
 def _check_eligible(root, doc, rows, t, merged_tids=None):
+    from prerequisites import linked_for_merge
+    if linked_for_merge(doc, t['id']):
+        return False, '该任务有前置关系，请保留独立任务卡'
     if t.get('duplicate'):
         return False, '编号重复'
     if merged_tids is None:
@@ -357,6 +360,8 @@ def detach(root, batch_id, tid, who='主人', reason='', req_key=''):
         bat = next((b for b in v['batches'] if b['batch_id'] == batch_id), None)
         ensure(bat and bat['status'] == 'active', '未找到有效归并批次')
         merged_task = next((t for t in doc['tasks'] if t['id'] == bat['merged_tid'] and not t['duplicate']), None)
+        from prerequisites import linked_for_merge
+        ensure(not linked_for_merge(doc,bat['merged_tid']),'汇总单有前置关系，先核对并清理关系')
         ensure(merged_task and merged_task['state'] == '待接手', '汇总单已开始执行或已完成，禁止拆出子项以防重复派单')
         ensure(not public_view.claim_info(root, merged_task).get('verified'), '汇总单已有真实接单回执，禁止拆出子项以防重复派单')
         sub = next((x for x in bat['sources'] if x['tid'] == tid and not x.get('detached')), None)
@@ -421,6 +426,8 @@ def undo(root, batch_id, who='主人', reason='', req_key=''):
         bat = next((b for b in v['batches'] if b['batch_id'] == batch_id), None)
         ensure(bat and bat['status'] == 'active', '未找到有效归并批次')
         merged_task = next((t for t in doc['tasks'] if t['id'] == bat['merged_tid'] and not t['duplicate']), None)
+        from prerequisites import linked_for_merge
+        ensure(not linked_for_merge(doc,bat['merged_tid']),'汇总单有前置关系，先核对并清理关系')
         ensure(merged_task and merged_task['state'] == '待接手', '汇总单已开始执行或已完成，不可整批撤销')
         ensure(not public_view.claim_info(root, merged_task).get('verified'), '汇总单已有真实接单回执，不可整批撤销')
         restored = []
@@ -550,7 +557,7 @@ def handle(root, b, who='主人'):
 
 if __name__ == '__main__':
     from board import locate
-    p = argparse.ArgumentParser(description='T022 V0.5.8 Unclaimed task lossless batch merge CLI')
+    p = argparse.ArgumentParser(description='Unclaimed task lossless batch merge CLI')
     p.add_argument('action', choices=['candidates', 'plan', 'commit', 'subitem', 'detach', 'undo'])
     p.add_argument('--root', type=Path, default=locate())
     p.add_argument('--who', default='')

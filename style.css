@@ -340,7 +340,7 @@ code,.sk-inline-code{font:12px/1.45 Consolas,"Noto Sans SC",monospace;background
  .sk-stat{padding:9px 11px}.sk-stat b{font-size:19px}
 }
 
-/* 双窗口额度储备与任务边界自动停派（T026 · 朝晖精修风格） */
+/* 双窗口额度储备与任务边界自动停派（朝晖精修风格） */
 .cell b{position:relative}
 .qg-tick{position:absolute;top:-1px;bottom:-1px;width:2px;background:#5b2b0a;box-shadow:0 0 0 1px #fffaf0cc;pointer-events:none;transform:translateX(-1px)}
 .qg-member-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
@@ -378,7 +378,7 @@ code,.sk-inline-code{font:12px/1.45 Consolas,"Noto Sans SC",monospace;background
 }
 
 
-/* T025 (T017–T021) · 体验优化（朝晖精修风格） */
+/* 体验优化（朝晖精修风格） */
 .brand{flex:none;white-space:nowrap}
 header nav{gap:clamp(6px,.85vw,15px)}
 .ux-bar{background:#fbf2e2;border-bottom:1px solid #e3cea9}
@@ -407,7 +407,7 @@ header nav{gap:clamp(6px,.85vw,15px)}
 .task.is-selected{background:#fff3d6!important;box-shadow:inset 4px 0 0 #c9681c}
 .task.card.is-selected{border-color:#c9681c;box-shadow:inset 4px 0 0 #c9681c,0 2px 8px #8c481422}
 
-/* T019: Prominent multi-cue status badges (icon + border style + bold text + color) */
+/* Prominent multi-cue status badges (icon + border style + bold text + color) */
 .status.ux-status{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:680;padding:4px 10px;border-radius:7px;border:1.5px solid currentColor;line-height:1.35;white-space:nowrap}
 .status.ux-status:before{display:none}
 .status.ux-status.sz-lg{font-size:14.5px;padding:5px 12px;border-radius:8px}
@@ -421,7 +421,7 @@ header nav{gap:clamp(6px,.85vw,15px)}
 .ux-detail-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
 .ux-detail-top h3{margin:0;flex:1;min-width:180px}
 
-/* T019: Claim receipt verification box */
+/* Claim receipt verification box */
 .ux-receipt-box{display:flex;align-items:flex-start;gap:9px;padding:10px 13px;margin:12px 0;border-radius:9px;font-size:13px;line-height:1.55;border:1px solid var(--edge);background:#fffdf7}
 .ux-receipt-box strong{display:block;font-size:13.5px}
 .ux-receipt-box span{display:block;color:#4f3822}
@@ -430,14 +430,14 @@ header nav{gap:clamp(6px,.85vw,15px)}
 .ux-receipt-box.is-pending{background:#fff5df;border-color:#d7a855;color:#734912}
 .ux-receipt-box.is-unverified{background:#ffede6;border-color:#d4856e;color:#8e2d18}
 
-/* T019 + T021(13:03): Prominent large member status tag below member name */
+/* Prominent large member status tag below member name */
 .ux-member-state-wrap{display:block;margin:7px 0 5px}
 .ux-member-state-tag{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;padding:5px 11px;border-radius:8px;border:1.5px solid;font-size:14px;line-height:1.35;max-width:100%}
 .ux-member-state-tag strong{font-size:14.5px;font-weight:750;letter-spacing:.01em}
 .ux-member-sub{font-size:12px;font-weight:540;opacity:.9;padding-left:6px;border-left:1px solid currentColor}
 .ux-member-last{display:block;font-size:12px;color:var(--soft);margin:0 0 7px;line-height:1.45}
 
-/* T017: Relay route current node */
+/* Relay route current node */
 .ux-route{background:#fffdf8;border:1px solid #e4d1b1;border-radius:10px;padding:12px 14px;margin:8px 0 14px}
 .ux-route-track{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .ux-route-arrow{color:#a88255;font-weight:700;font-size:15px}
@@ -456,7 +456,7 @@ header nav{gap:clamp(6px,.85vw,15px)}
 .ux-route-title{font-size:14.5px;font-weight:700;color:#3d210c}
 .ux-route-legend{display:block;margin-top:8px;font-size:12px;color:var(--soft)}
 
-/* T018: Bulletin read / unread & history */
+/* Bulletin read / unread & history */
 .ux-head-links{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ux-b-tip{font-size:13px;color:var(--soft);margin:0 0 10px}
 .ux-btabs{margin:10px 0 12px}

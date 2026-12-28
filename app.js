@@ -136,19 +136,19 @@ function battery(n){
 function team(full=false){
  return db.members.map(m=>{
  const n=m.name;
- return `<article class="member c${hostIdx(n)}"><button data-act="person" data-param="${esc(n)}"><span class="flex">${person(n)}<small>${esc(role(n))}</small></span>${teamLine(m)}<span class="battery" data-meter="${esc(n)}">${battery(n)}</span>${qgMemberMeta(n)}${grMemberBadge(n)}</button>${full?'<div class="tools">'+btn('delegate','交办','send','',n)+btn('gr-member','档位设置','settings','',n)+btn('qg-edit','设门槛','settings','',n)+btn('job','设岗位','edit','',n)+'</div>':''}</article>`
+ return `<article class="member c${hostIdx(n)}"><button data-act="person" data-param="${esc(n)}"><span class="flex">${person(n)}<small>${esc(role(n))}</small></span>${teamLine(m)}<span class="battery" data-meter="${esc(n)}">${battery(n)}</span>${qgMemberMeta(n)}${grMemberBadge(n)}</button>${pdProjectTags(n)}${full?'<div class="tools">'+btn('delegate','交办','send','',n)+btn('gr-member','档位设置','settings','',n)+btn('qg-edit','设门槛','settings','',n)+btn('job','设岗位','edit','',n)+'</div>':''}</article>`
  }).join('')
 }
 function result(t){
  const n=recent(t),d=docs(t)[0];
- return d&&d.time>=(n?.time||'').slice(0,19)?d.summary:n?.summary||n?.text||n?.status||({'想法':'已记下','待接手':'已派出，等待接单','已暂停':'已暂停','进行中':'已开始，等待下一次回报','已完成':'已完成'})[t.state]||'等待确认'
+ return d&&d.time>=(n?.time||'').slice(0,19)?d.summary:n?.summary||n?.text||n?.status||({'想法':'已记下','待接手':'白板待接手','已暂停':'已暂停','进行中':'已开始，等待下一次回报','已完成':'已完成'})[t.state]||'等待确认'
 }
 const owner=t=>t.owner||'';
 function label(t){return uxStatusBadge(t,'md')}
 function route(t){return uxRenderRoute(t)}
 function row(t,card=false){
  const sel=uxSelectedTaskFile&&uxSelectedTaskFile===t.file?' is-selected':'';
- return `<button class="task ${card?'card':''}${sel}" data-act="task" data-file="${esc(t.file)}" data-param="${idx(t)}"><span class="summary"><small>${esc(proj(t)||'未归类')}　·　${esc(t.id)}　${esc(t.priority)}</small><strong>${esc(t.title)}</strong><em>${esc(t.write_wait?'待接棒 · '+t.write_wait:result(t))}</em></span><span class="end">${person(owner(t))}${label(t)}<time>${esc(time(t.state==='想法'?t.created:t.updated))}</time></span></button>`
+ return `<button class="task ${card?'card':''}${sel}" data-act="task" data-file="${esc(t.file)}" data-param="${idx(t)}"><span class="summary"><small>${esc(proj(t)||'未归类')}　·　${esc(t.id)}　${esc(t.priority)}</small><strong>${esc(t.title)}</strong><em>${esc(t.prerequisite_status?.blocked?t.prerequisite_status.reason:t.write_wait?'待接棒 · '+t.write_wait:t.prerequisite_status?.ids.length&&t.state==='待接手'?'前置已满足 · '+result(t):result(t))}</em></span><span class="end">${person(owner(t))}${label(t)}<time>${esc(time(t.state==='想法'?t.created:t.updated))}</time></span></button>`
 }
 let decisionPage=0;
 const sortedWait=()=>db.tasks.filter(t=>t.state==='待拍板').sort((a,b)=>a.priority.localeCompare(b.priority)||b.updated.localeCompare(a.updated));
@@ -208,7 +208,7 @@ function tasks(){
  let rows=db.tasks.filter(t=>(!project||proj(t)===project)&&(!who||owner(t)===who)&&(!pri||t.priority===pri)&&matchText(t.title,t.id,t.goal,owner(t),result(t),proj(t))).sort((a,b)=>a.priority.localeCompare(b.priority)||b.updated.localeCompare(a.updated));
  const tabs=['全部','待拍板','待接手','进行中','已暂停','已完成','想法'];
  const match=(t,a)=>a==='全部'?(view!=='看板'||t.state!=='想法'):t.state===a;
- const top=wrSummary(project)+`<div class="flex wrap"><div class="tools">${['列表','看板'].map(v=>btn('view',v,'',view===v?'active':'',v)).join('')}${btn('filter',[pri,who].filter(Boolean).join(' · ')||'筛选','filter')}${who||pri?btn('reset','重置'):''}${btn('pick','多选','stack')}</div>${project?btn('rules','项目经验 · '+laws(project).length,'note','',project):btn('vault','归档','archive')}</div>
+ const top=(project?hdr(project,btn('pd-open','项目文档','folder','gold',project)):'')+wrSummary(project)+`<div class="flex wrap"><div class="tools">${['列表','看板'].map(v=>btn('view',v,'',view===v?'active':'',v)).join('')}${btn('filter',[pri,who].filter(Boolean).join(' · ')||'筛选','filter')}${who||pri?btn('reset','重置'):''}${btn('pick','多选','stack')}</div>${project?btn('rules','项目经验 · '+laws(project).length,'note','',project):btn('vault','归档','archive')}</div>
  <div class="tabs">${tabs.map(a=>btn('tab',(a==='全部'&&view==='看板'?'任务':a)+' '+rows.filter(t=>match(t,a)).length,'',tab===a?'active':'',a)).join('')}</div>`;
  selectable=rows.filter(t=>match(t,tab));
  const orgHtml=tab==='待拍板'&&!project&&!who&&!pri&&!q?orgPanel():'';
@@ -220,12 +220,12 @@ function tasks(){
  return top+orgHtml+mgHtml+'<div class="'+(view==='看板'?'grid':'panel')+'">'+(selectable.map(t=>row(t,view==='看板')).join('')||empty('这里暂时没有任务'))+'</div>'
 }
 function library(){
- return hdr('交付与版本',btn('folder','网盘目录','folder'))+'<div class="grid">'+(docs().filter(r=>matchText(r.title,r.summary,r.text,r.tid)).map(r=>'<button class="panel file" data-act="doc" data-param="'+esc(r.key)+'">'+icon('note',27)+'<strong>'+esc(r.title)+'</strong><em>'+esc(r.summary)+'</em><small>'+esc(r.tid+' · '+r.who+' · '+time(r.time))+'</small></button>').join('')||empty('在任务详情添加交付版本，或由成员提交。'))+'</div>'+hdr('历史决定')+(db.decisions||[]).filter(r=>matchText(r.summary,r.id)).map(r=>'<p class="panel">'+esc(r.id+' · '+time(r.time)+'　'+r.summary)+'</p>').join('')
+ return hdr('项目文档')+'<div class="tools">'+projects().map(n=>btn('pd-open',n,'folder','',n)).join('')+'</div>'+hdr('交付与版本',btn('folder','网盘目录','folder'))+'<div class="grid">'+(docs().filter(r=>matchText(r.title,r.summary,r.text,r.tid)).map(r=>'<button class="panel file" data-act="doc" data-param="'+esc(r.key)+'">'+icon('note',27)+'<strong>'+esc(r.title)+'</strong><em>'+esc(r.summary)+'</em><small>'+esc(r.tid+' · '+r.who+' · '+time(r.time))+'</small></button>').join('')||empty('在任务详情添加交付版本，或由成员提交。'))+'</div>'+hdr('历史决定')+(db.decisions||[]).filter(r=>matchText(r.summary,r.id)).map(r=>'<p class="panel">'+esc(r.id+' · '+time(r.time)+'　'+r.summary)+'</p>').join('')
 }
 function autos(){
  const autoMembers=['Codex','Antigravity'].map(memberByHost).filter(Boolean);
  const autoLabel=autoMembers.length?autoMembers.join(' 与 '):'已绑定 Codex / Antigravity 的成员';
- return qgAutoSection()+hdr('额度恢复后续跑')+'<section class="panel"><p>'+esc(autoLabel)+'的持续推进任务，在待接手时可打开详情授权一轮文字分析。续跑前先核对任务边界与双窗口门槛，达门槛或额度未知自动暂停。</p>'+db.tasks.filter(t=>sig.grants.some(g=>g.file===t.file)||t.state==='待接手'&&autoMembers.includes(t.owner)&&t.mode==='持续推进').map(t=>row(t)).join('')+'<small>已登记 '+sig.grants.length+' 项</small></section>'+hdr('新额度窗口 · 提醒秘书轻唤')+
+ return qgAutoSection()+minimumWakeSection()+hdr('额度恢复后续跑')+'<section class="panel"><p>'+esc(autoLabel)+'的持续推进任务，在待接手时可打开详情授权一轮文字分析。续跑前先核对任务边界与双窗口门槛，达门槛或额度未知自动暂停。</p>'+db.tasks.filter(t=>sig.grants.some(g=>g.file===t.file)||t.state==='待接手'&&autoMembers.includes(t.owner)&&t.mode==='持续推进').map(t=>row(t)).join('')+'<small>已登记 '+sig.grants.length+' 项</small></section>'+hdr('新额度窗口 · 提醒秘书轻唤')+
  '<p>白板打开时，每五分钟检查一次。确认窗口已更新且两项都高于全部已启用门槛后，给秘书留一条“回 1”的请求，一小时内有效。秘书下次读取后处理，白板不直接发消息。切换账号前请关闭。</p>'+
  autoMembers.map(n=>'<section class="panel">'+person(n)+'<div class="tools">'+[10080,300].map(m=>{
  const on=records('偏好').find(r=>r.who===n&&r.minutes===m)?.on;
@@ -252,6 +252,20 @@ function diff(d){
  return !d?empty('暂无交付版本。可以先查看本次摘要，或补录前后两个版本。'):`<h4>${esc(d.title)} · ${esc(time(d.time))}</h4><p>${esc(d.summary)}</p>${!d.diff?empty('首次收录，尚无同名旧版'):d.diff.length?'<div class="diff">'+d.diff.map(l=>l.startsWith('@@')?'<small>第 '+esc(l.match(/\+(\d+)/)?.[1])+' 行附近</small>':'<div class="'+(l.startsWith('+')?'add':l.startsWith('-')?'del':'')+'">'+esc(l[0]+'  '+l.slice(1))+'</div>').join('')+'</div>':empty('两版正文相同')}<details><summary>查看本版全文</summary><div class="pre">${esc(d.text)}</div></details>`
 }
 function compare(t,opts={}){if(!t)return;uxSelectedTaskFile=t.file;target=t;openBox('修改对照表','<h3>'+esc(t.title)+'</h3>'+(docs(t).length?'':'<p>'+esc(result(t))+'</p>')+diff(docs(t)[0])+footer(btn('back','返回任务')+btn('upload','添加版本','plus','gold')),true,{kind:'compare',taskFile:t.file,taskId:t.id,key:'compare:'+t.file,title:'修改对照表 · '+t.id,fromBack:Boolean(opts.fromBack)})}
+function dependencyInput(value=''){
+ return '<label>前置任务（可选）<input id="prerequisites" maxlength="240" placeholder="例如 T001, T002" value="'+esc(value)+'"></label>';
+}
+function dependencySection(t){
+ const dep=t.prerequisite_status;
+ const editable=!t.duplicate&&['想法','待接手','已暂停'].includes(t.state);
+ if(!editable&&!dep?.ids.length&&!dep?.blocked)return '';
+ const links=(dep?.ids||[]).map(id=>{
+  const other=byId(id);
+  return other?btn('task',id,'note','',idx(other)):esc(id);
+ }).join(' ');
+ return '<h4>前置任务</h4>'+(dep?.reason?'<p>'+esc(dep.reason)+'</p>':'')+
+  '<div class="tools">'+links+(editable?btn('edit-prerequisites','设置前置任务','edit'):'')+'</div>';
+}
 function detail(t,opts={}){
  if(!t)return;
  uxSelectedTaskFile=t.file;
@@ -261,10 +275,11 @@ function detail(t,opts={}){
  const n=proj(t);
  openBox(t.id+'　·　'+t.state,`<div class="ux-detail-top"><h3>${esc(t.title)}</h3>${uxStatusBadge(t,'lg')}</div><div class="flex">${person(t.owner||recent(t)?.who)}<small>${esc(t.mode)}　·　${esc(t.priority)}　·　${esc(time(t.updated))}</small></div>
  ${uxClaimReceiptBanner(t)}${wrSummary(n)}
+ ${dependencySection(t)}
  <div class="excerpt"><small>最新结论</small><p>${esc(result(t))}</p></div>
  ${t.duplicate?empty('编号重复，请先核对'):grTaskBox(t)+footer(btn('assign','去安排下一步','send','gold')+btn('compare','修改对照表','copy','',idx(t))+btn('decision','记录拍板','note')+(t.state==='已完成'?btn('archive','归档'):btn('finish','验收完成','check'))+btn('cancel','废弃','stop','danger')+retryButton(t))}
  <h4>接力路线</h4>${route(t)}
- <h4>所属项目</h4><div class="tools">${select('','belong',['',...projects()],n)}${btn('link','保存归属')}${n?btn('rules','执行经验 · '+laws(n).length,'note','',n):btn('newProject','新建项目')}</div>
+ <h4>所属项目</h4><div class="tools">${select('','belong',['',...projects()],n)}${btn('link','保存归属')}${pdTaskButton(t)}${n?btn('rules','执行经验 · '+laws(n).length,'note','',n):btn('newProject','新建项目')}</div>
  <h4>原始委托 · ${esc(t.created.slice(0,16))}</h4><div class="pre">${fileText(t.goal)}</div>
  ${hdr('交付资料',btn('upload','添加版本','plus'))}${docs(t).map(d=>btn('doc',d.title+' · '+time(d.time),'note','',d.key)).join('')}
  <h4>简报回复</h4>${records('回复').filter(r=>r.tid===t.id).map(r=>'<p>'+esc(time(r.time)+' · '+r.text)+'</p>').join('')||'暂无回复'}<h4>历史决定</h4>${decisions(t)||'尚无拍板记录'}
@@ -302,7 +317,7 @@ const select=(label,id,arr,cur)=>'<label>'+label+'<select id="'+id+'">'+opt(arr,
 const hint='<p class="hint">逐步确认会在每一步结束时等你拍板。持续推进允许团队接力，遇到需要你决定的事再停。网盘交接在成员下次读取时生效。</p>';
 function give(){
  if(!draft.value.trim()){draft.focus();return notify('先写下你想交办的事')}if(!names().length)return notify('请先在设置中添加成员');
- openBox('交办新任务','<div class="excerpt">'+esc(draft.value)+'</div><div class="fields">'+select('交给','owner',names(),draft.dataset.owner||db.secretary)+select('优先级','priority',['P0','P1','P2','P3','P4'],'P2')+select('推进方式','mode',modes,modes[0])+select('所属项目','newProject',['',...projects()],draft.dataset.project||'')+'</div><div id="qgDispatchAlert"></div><textarea id="memo" rows="2" maxlength="1000" placeholder="补充说明（选填）"></textarea>'+choices('give')+hint+footer(btn('close','再想想')+btn('commit','确认交办','send','gold')));qgRefreshDispatchAlert()
+ openBox('交办新任务','<div class="excerpt">'+esc(draft.value)+'</div><div class="fields">'+select('交给','owner',names(),draft.dataset.owner||db.secretary)+select('优先级','priority',['P0','P1','P2','P3','P4'],'P2')+select('推进方式','mode',modes,modes[0])+select('所属项目','newProject',['',...projects()],draft.dataset.project||'')+dependencyInput()+'</div><div id="qgDispatchAlert"></div><textarea id="memo" rows="2" maxlength="1000" placeholder="补充说明（选填）"></textarea>'+choices('give')+hint+footer(btn('close','再想想')+btn('commit','确认交办','send','gold')));qgRefreshDispatchAlert()
  $('qgDispatchAlert').insertAdjacentHTML('beforebegin','<div id="wr-alert"></div>')
  const update=()=>wrDispatch($('newProject').value)
  $('newProject').addEventListener('change',update);$('owner').addEventListener('change',update);update()
@@ -332,7 +347,7 @@ function save(owner=''){
  const memo=owner?$('memo').value.trim():'';
  const full=[text,memo].filter(Boolean).join('\n');
  if(full.length>6000)return notify('委托和补充说明合计不能超过 6000 字');
- write({op:'new',owner,project:owner?$('newProject').value:'',original:text,text:full,mode:owner?$('mode').value:modes[0],priority:owner?$('priority').value:'P2',...(owner?qgOverrideFields():{})},newKey)
+ write({op:'new',owner,project:owner?$('newProject').value:'',original:text,text:full,mode:owner?$('mode').value:modes[0],priority:owner?$('priority').value:'P2',prerequisites:owner?$('prerequisites').value:'',...(owner?qgOverrideFields():{})},newKey)
 }
 async function manage(b){
  await write(b,idKey()); if(!modal.open)settings();else if(b.op==='quota'&&modal.querySelector('[data-level]'))modal.querySelectorAll('[data-level]').forEach(el=>{el.value=db.members.find(m=>m.name===el.dataset.name)?.quota||el.value})
@@ -340,6 +355,7 @@ async function manage(b){
 document.addEventListener('click',async e=>{
  const el=e.target.closest('button[data-act]');if(!el)return;if(busy)return notify('正在保存，请稍候');
  const p=el.dataset.param||'';
+ if(el.dataset.act.startsWith('pd-')){await pdHandle(el.dataset.act,p);return;}
  if((el.dataset.act.startsWith('ux-')||el.dataset.act==='nav-back')&&await handleUxAction(el.dataset.act,p,el))return;
  if(el.dataset.act.startsWith('sk-')&&await handleSkillAction(el.dataset.act,p,el))return;
  if(el.dataset.act.startsWith('qg-')&&await handleQuotaAction(el.dataset.act,p,el))return;
@@ -373,6 +389,12 @@ document.addEventListener('click',async e=>{
  case 'respond':await studio('回复',{text:$('response').value,ref:newsTarget.file,subject:newsTarget.summary.slice(0,220),tid:newsTarget.id==='简讯'?'':newsTarget.id});break;
  case 'job':openBox('设置岗位 · '+p,'<input id="job" maxlength="14" placeholder="例如 设计师"><p>当前秘书由成员设置指定。</p>'+footer(btn('jobset','保存','check','gold',p)));break;
  case 'jobset':await studio('岗位',{who:p,text:$('job').value});break;
+ case 'minimum-wake-pref':{
+  const [name,minutes]=p.split('|'),m=Number(minutes);
+  if(!['Codex','Antigravity'].includes(hostOf(name))||![300,10080].includes(m))break;
+  await studio('最小唤醒偏好',{who:name,minutes:m,on:!minimumWakeEnabled(name,m)});
+  break;
+ }
  case 'pref':{const [n,s]=p.split('|'),m=+s,w=measured[n]?.windows?.find(a=>a.minutes===m),on=!records('偏好').find(a=>a.who===n&&a.minutes===m)?.on;if(on&&!w?.reset)return notify('请先刷新实读额度');if(on&&!confirm('开启后，新窗口会在秘书收件箱生成一次轻唤请求。秘书实际发送短消息会消耗额度。'))break;await studio('偏好',{who:n,minutes:m,reset:w?.reset,on});break}
 
 
@@ -383,6 +405,7 @@ document.addEventListener('click',async e=>{
  case 'record':await write({op:'decision',file:target.file,version:target.version,text:$('conclusion').value},pendingKey);break;
  
  case 'arm':case 'disarm':await permit(el.dataset.act);break;
+ case 'dispatch-check':await uxCheckTaskDispatch();break;
  case 'reload':await sync(true,{manual:true});signals();readMeter(true);break;
  case 'preset':preset(el);break;
  case 'pick':pickTasks();break;
@@ -396,6 +419,16 @@ document.addEventListener('click',async e=>{
  case 'save':save();break;
  case 'commit':save($('owner').value);break;
  case 'task':detail(db.tasks[Number(p)]);break;
+ case 'edit-prerequisites':
+  openBox('设置前置任务',dependencyInput((target.prerequisites||[]).join(', '))+
+   '<p class="hint">全部前置完成后才可接手。清空可移除前置。</p>'+
+   footer(btn('back','返回')+btn('save-prerequisites','保存前置','check','gold')));break;
+ case 'save-prerequisites':{
+  const file=target.file;
+  await write({op:'prerequisites',file,version:target.version,prerequisites:$('prerequisites').value},pendingKey);
+  if(!modal.open)detail(db.tasks.find(t=>t.file===file),{fromBack:true});
+  break;
+ }
  case 'back':uxGoBack(false);break;
  case 'person':uxPushFrame();decisionPage=0;page='任务';project='';resetFilters();tab='全部';who=p;render();window.scrollTo(0,0);break;
  case 'tab':uxPushFrame();if(page==='备忘'&&p!=='想法')page='任务';tab=p;shown=40;render();break;
@@ -430,4 +463,5 @@ document.addEventListener('keydown',e=>{
  }
 });
 document.querySelectorAll('[data-i]').forEach(el=>el.innerHTML=icon(el.dataset.i,19)+el.innerHTML);
+window.addEventListener('online', () => uxCheckTaskDispatch());
 render();date();sync(false);signals();readMeter();uxStartCheckTimer();setInterval(()=>{if(!document.hidden)readMeter()},301000);

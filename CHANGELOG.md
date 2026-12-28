@@ -1,5 +1,25 @@
 # CHANGELOG
 
+## `0.5.21-open-source-preview`（公开早期预览更新 · 仅限 Windows）
+
+基于公开 `0.5.16` 文档基线与现行功能基线三方合并，保持全部通用宿主（`Dots / Codex / Gemini / Antigravity`）、自定义 `--host-map`、纯公开文档与 MIT 许可（**小苏的每日任务团队**），无私人路径/昵称/数据/旧脚本/历史索引。
+
+### 新增功能移植（核心仍为回合制、零新增付费 API）
+- **会务与档案室按需读取**：新增 `desk.py`、`archive_room.py`、`shelf.py`、`current_entry.py`，默认扫描与历史归档正文分离，支持显式按项目/任务号/议题号/月份检索与月卡读取。
+- **前置任务依赖**：新增 `prerequisites.py` 与 `relay.py prerequisites` / `--requires`，前置未完成时阻止误接手与自动续跑。
+- **项目文档系统**：新增 `project_docs.py` 与 `project_docs.js`，在任务详情与成员卡按需展示关联项目文档。
+- **发出与接手双旗对账**：新增 `dispatch_status.py` 与 `relay.py claim-check` / `dispatch-record` / `dispatch-status`，`claim` 回执绑定 `claim_base_version` 与 `claim_task_file`，防旧回执误关联；重载与断线全程只读零写入。
+- **最小唤醒偏好与账本**：新增 `minimum_wake.py` 与四个窗口独立开关（默认关闭）。仅保存偏好、只读查看额度并验证单次预留/核销逻辑；**因缺少跨会话原子空闲守卫与计时启动归因，自动唤醒发送继续停用**。
+
+### 新手体验与界面修复
+- **平台边界明确**：在 `README.md`、`AI_INSTALL.md`、`AI_GUIDE.md`、`AGENTS.md` 明确标注当前仅支持 Windows + Python 3.11+，安装第 1 步增加 `sys.platform == 'win32'` 检查。
+- **修正安装第 5 步验收标准**：说明 `--with-sample` 后秘书 `Dots` 的 `room.py inbox` 中 `tasks` 为 `[]` 属正常，待拍板位于 `reviews`（共 1 条），查看全部 2 条示例任务用 `relay.py inbox`。
+- **启动脚本改进**：`打开小苏的任务白板.cmd` 补齐 `-X utf8`、`pyw` / `py` / `python` 回退及未安装 Python 提示。
+- **无 CLI 手工协作说明**：明确未安装本机额度 CLI 时 `relay.py ready` 为空、`--strict-quota` 会拦截，手工接单请用 `inbox` 与普通 `claim`。
+- **双旗前端细节修复**：当存在新版发送观察且命中未关联旧回执/错版本回执时，不再亮满绿灯，明确提示「该回执未关联本次派单版本，仅作历史接单参考」；将 `unconfirmed` 纳入只读核对轮询并给出超时提示。
+- **命令行细节**：`README.md` 与 `AI_INSTALL.md` 的 `--host-map` 示例改为 PowerShell 友好的单引号写法，并补充源码根目录运行前提。
+- **自检扩展**：`selftest.py` 扩展至 25 项，覆盖上述全部新增模块与双旗/旧回执隔离回归；公开版仍明确标注早期预览、自动新任务发送未产品化。
+
 
 ## 2026-12-28 · 公开 0.5.16 预览文档补充（程序版本不变）
 

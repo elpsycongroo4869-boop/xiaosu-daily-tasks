@@ -1,6 +1,6 @@
 'use strict';
 
-// T025 (T017–T021) · 刷新反馈、接力当前节点、简报已阅/历史、接手回执验真与显著状态、每分钟轻量检查与红点、逐级返回与位置保持
+// 刷新反馈、接力当前节点、简报已阅/历史、接手回执验真与显著状态、每分钟轻量检查与红点、逐级返回与位置保持
 const UX_CHECK_DEFAULT_MS = 60000;
 
 let uxSelectedTaskFile = '';
@@ -37,7 +37,7 @@ function uxShortClock(v) {
   return m2 ? m2[1] : String(v).slice(-8);
 }
 
-// ---------- T017: Refresh feedback ----------
+// ---------- Refresh feedback ----------
 function uxSetSync(patch) {
   uxSync = { ...uxSync, ...patch };
   uxUpdateSyncBar();
@@ -91,7 +91,7 @@ function uxUpdateSyncBar() {
   }
 }
 
-// ---------- T019: Unified Status Badges & Claim Receipt Verification ----------
+// ---------- Unified Status Badges & Claim Receipt Verification ----------
 function uxStatusMeta(state, duplicate = false) {
   if (duplicate) return { label: '状态未知', cls: 'st-unknown', icon: 'alert' };
   switch (state) {
@@ -111,25 +111,66 @@ function uxStatusBadge(t, size = 'md') {
   return `<span class="status ux-status ${m.cls} sz-${size}" data-state="${esc(m.label)}">${icon(m.icon, sz)}<span>${esc(m.label)}</span></span>`;
 }
 
-function uxClaimReceiptBanner(t) {
-  if (!t) return '';
-  if (t.duplicate) {
-    return `<div class="ux-receipt-box is-unverified">${icon('alert', 16)}<div><strong>任务编号重复 · 状态未知</strong><small>已暂停关联回执展示，请先核对重号任务原件。</small></div></div>`;
-  }
-  const ci = t.claim_info || {};
-  if (ci.verified) {
-    return `<div class="ux-receipt-box is-verified">${icon('check', 16)}<div><strong>已验真接单回执 · ${esc(ci.who)} 已接手</strong><span>${esc(time(ci.time))} · ${esc(ci.summary || '已落盘接单')}</span><small>原件：${esc(ci.file)}</small></div></div>`;
-  }
-  if (t.state === '待接手') {
-    return `<div class="ux-receipt-box is-pending">${icon('clock', 16)}<div><strong>已派单，尚未见目标成员接单回执</strong><small>仅目标 AI 真实接单（relay claim）后才转为「进行中」，不因派单或唤醒即认定已开工。</small></div></div>`;
-  }
-  if (t.state === '进行中') {
-    return `<div class="ux-receipt-box is-unverified">${icon('alert', 16)}<div><strong>进行中（未检出独立接单回执）</strong><small>当前仅见任务卡初始状态，未检索到目标成员独立落盘的接单回执文件。</small></div></div>`;
-  }
-  return '';
+const UX_DISPATCH_LABELS = {
+  unrecorded: '发送结果未登记',
+  triggered: '已触发发送 · 等待接单',
+  failed: '发送失败 · 未触发',
+  unknown: '发送结果未知',
+  unconfirmed: '已触发发送 · 暂未确认',
+  ambiguous: '编号重复 · 暂停核对',
+};
+
+function uxDispatchLabel(status) {
+  if (status.send === 'triggered' && status.correlated) return '已触发发送';
+  return UX_DISPATCH_LABELS[status.send] || UX_DISPATCH_LABELS.unrecorded;
 }
 
-// T019 + T021(13:03 supplement): Large prominent status tag below each member's name
+function uxDispatchContent(status) {
+  const sentAt = status.observed_at ? ' · '+ (status.sender ? status.sender + '观察于 ' : '观察于 ') + status.observed_at.slice(0, 19) : '';
+  const claim = status.claim;
+  const uncorrelated = Boolean(status.observed_at && claim?.verified && !status.correlated);
+  const proof = claim?.verified
+    ? `<strong>${esc(claim.who)} 已接手${uncorrelated ? '（未关联本次派单）' : ''}</strong><span>${esc(claim.time.slice(0, 19))}</span><small>本人回执原件 ${esc(claim.file)}</small>${uncorrelated ? '<small>提示：该回执未关联本次派单版本，仅作历史接单参考</small>' : ''}`
+    : '<small>尚未核实负责人本人接单</small>';
+  return `<div><strong>${esc(status.id)} · ${esc(uxDispatchLabel(status))}</strong><span>${esc(status.owner || '未指定负责人')}${esc(sentAt)}</span>${proof}</div>`;
+}
+
+function uxClaimReceiptBanner(t) {
+  if (!t || t.state === '想法') return '';
+  const s = t.dispatch_status || {id:t.id,owner:t.owner,send:t.duplicate ? 'ambiguous' : 'unrecorded',claim:t.claim_info};
+  return `<div id="ux-dispatch-box" class="ux-receipt-box ${(s.claim?.verified && (!s.observed_at || s.correlated)) ? 'is-verified' : 'is-pending'}" data-phase="${esc(s.send)}">
+    ${icon('note',16)}<div><div id="ux-dispatch-content" aria-live="polite">${uxDispatchContent(s)}</div>
+    <small id="ux-dispatch-connection" role="status"></small>
+    ${t.duplicate ? '' : btn('dispatch-check','核对本单回执','clock','link')}</div></div>`;
+}
+
+async function uxCheckTaskDispatch(background=false) {
+  const box = $('ux-dispatch-box');
+  if (!modal.open || uxCurrentModal?.kind !== 'detail' || !target || target.duplicate || !box) return;
+  if (background && !['triggered','unknown','unconfirmed'].includes(box.dataset.phase)) return;
+  const button = box.querySelector('button[data-act="dispatch-check"]');
+  if (!button || button.disabled) return;
+  const file = target.file, tid = target.id;
+  const feedback = $('ux-dispatch-connection');
+  button.disabled = true;
+  if (!background) feedback.textContent = '正在核对…';
+  try {
+    const s = await api({op:'dispatch_status',file,tid});
+    if (!box.isConnected || target?.file !== file || uxCurrentModal?.kind !== 'detail') return;
+    $('ux-dispatch-content').innerHTML = uxDispatchContent(s);
+    const okLink = Boolean(s.claim?.verified && (!s.observed_at || s.correlated));
+    box.classList.toggle('is-verified', okLink);
+    box.classList.toggle('is-pending', !okLink);
+    box.dataset.phase = s.send;
+    feedback.textContent = '核对时间 ' + s.checked_at + (s.send === 'unconfirmed' ? ' · 已超 3 分钟暂未确认，可点「核对本单回执」手动复查' : '');
+  } catch (_) {
+    feedback.textContent = '暂时无法核对 · 保留上次结果';
+  } finally {
+    button.disabled = false;
+  }
+}
+
+// Large prominent status tag below each member's name
 function uxTeamStatusBlock(m) {
   const n = m.name;
   const ownAll = db.tasks.filter(t => !t.duplicate && t.owner === n);
@@ -182,7 +223,7 @@ function uxTeamStatusBlock(m) {
   return `<span class="ux-member-state-wrap"><span class="ux-member-state-tag ${cls}">${icon(ico, 16)}<strong>${esc(text)}</strong>${sub ? `<span class="ux-member-sub">${esc(sub)}</span>` : ''}</span></span><small class="ux-member-last">${esc(lastTxt)}</small>`;
 }
 
-// ---------- T017: Truthful Relay Route with explicit "当前" node ----------
+// ---------- Truthful Relay Route with explicit "当前" node ----------
 function uxRenderRoute(t) {
   if (!t) return '';
   if (t.duplicate) {
@@ -243,7 +284,7 @@ function uxRenderRoute(t) {
   return `<div class="ux-route"><div class="ux-route-track">${nodes.join(arrow)}</div><small class="ux-route-legend">高亮“当前”节点为实际停靠棒次；前置头像仅为曾经手记录，不代表已验收完成。</small></div>`;
 }
 
-// ---------- T018: Owner Bulletin Read / Unread & History ----------
+// ---------- Owner Bulletin Read / Unread & History ----------
 function uxUnreadBulletins() {
   return (db.bulletins || []).filter(b => !b.owner_read);
 }
@@ -407,7 +448,7 @@ async function uxToggleBulletinRead(bIdx, markRead, btnEl) {
   }
 }
 
-// ---------- T020: 60-Second Lightweight Check & Unread Red Dots ----------
+// ---------- 60-Second Lightweight Check & Unread Red Dots ----------
 function uxSeenStorageKey() {
   return 'xiaosu_board_seen_v1:' + (db.folder || 'default');
 }
@@ -558,7 +599,10 @@ function uxStartCheckTimer() {
   if (uxCheckTimer) clearInterval(uxCheckTimer);
   const ms = Number(window.__UX_CHECK_MS__) > 0 ? Number(window.__UX_CHECK_MS__) : UX_CHECK_DEFAULT_MS;
   uxCheckTimer = setInterval(() => {
-    if (!document.hidden && !uxCheckPaused) uxRunLightCheck();
+    if (!document.hidden && !uxCheckPaused) {
+      uxRunLightCheck();
+      uxCheckTaskDispatch(true);
+    }
   }, ms);
 }
 
@@ -570,7 +614,7 @@ function uxToggleCheckTimer() {
 
 window.uxTriggerLightCheck = uxRunLightCheck;
 
-// ---------- T021: Step-by-step Back Navigation & Position/Draft Preservation ----------
+// ---------- Step-by-step Back Navigation & Position/Draft Preservation ----------
 function uxFrameLabel() {
   if (uxCurrentModal?.title) return uxCurrentModal.title;
   if (project) return `项目 · ${project}`;
@@ -675,6 +719,10 @@ function uxRestoreModal(ms) {
     detail(t, { fromBack: true });
   } else if (ms.kind === 'compare' && t) {
     compare(t, { fromBack: true });
+  } else if (ms.kind === 'pd-index') {
+    pdOpen(ms.param, ms.taskId || '', {fromBack:true});
+  } else if (ms.kind === 'pd-read') {
+    pdRead(ms.param, {fromBack:true,projectId:ms.projectId,taskId:ms.taskId});
   } else if (ms.kind === 'rules' && ms.param) {
     rulesBox(ms.param, { fromBack: true });
   } else if (ms.kind === 'receipt' && ms.param) {

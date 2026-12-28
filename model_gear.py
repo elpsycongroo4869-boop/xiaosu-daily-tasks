@@ -17,7 +17,7 @@ from ledger import snapshot
 import studio
 from member_hosts import host_for
 
-VERSION = '0.5.16-open-source-preview'
+VERSION = '0.5.21-open-source-preview'
 PHASES = ('初期架构', '核心开发', '成熟维护')
 
 HOST_CAPS = {

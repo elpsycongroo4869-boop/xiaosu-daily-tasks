@@ -1,5 +1,5 @@
 """Until Morning · Windows / Python 3.11+ standard library."""
-import public_view, studio, skills, quota_guard, organize, merge, pin_win, model_gear
+import public_view, studio, skills, quota_guard, organize, merge, pin_win, model_gear, project_docs, dispatch_status
 import sys, os, time, secrets, json, threading, webbrowser, argparse, subprocess, hashlib
 from datetime import datetime
 from pathlib import Path
@@ -10,7 +10,7 @@ from member_hosts import HOST_FILE, QUOTA_SOURCES
 from limits import Meter
 from recovery import Queue,evidence,agy_limits
 
-VERSION='0.5.16-open-source-preview'
+VERSION='0.5.21-open-source-preview'
 BASE=Path(__file__).resolve().parent
 CONFIG_NAME='config.json'
 
@@ -46,7 +46,7 @@ def fingerprint(root):
     rows=[]
     ensure((root/DATA).is_dir(),
         '共享库尚未连接或初始化（'+str(root)+'）。请先运行 py -B -X utf8 init_board.py --root "<你的共享目录>" --save-config，或启动时传入 --root。')
-    for area in (DATA,ROOM,ARCH,studio.AREA,DATA+'/04_已拍板',ROOM+'/02_接棒箱',public_view.DUTY,*skills.WATCH_DIRS,quota_guard.AREA):
+    for area in (DATA,ROOM,ARCH,studio.AREA,DATA+'/04_已拍板',ROOM+'/02_接棒箱',public_view.DUTY,dispatch_status.AREA,*skills.WATCH_DIRS,quota_guard.AREA):
         folder=child(root,area)
         if not folder.is_dir(): continue
         with os.scandir(folder) as files:
@@ -116,6 +116,10 @@ class Store:
                 doc=self.read(False)
                 return quota_guard.view(self.root,doc,meters=meters)
         with self.lock:
+            if b.get('op')=='dispatch_status':
+                task=next((t for t in self.read()['tasks'] if t['file']==b.get('file') and t['id']==b.get('tid')),None)
+                ensure(task,'任务原件已变化，请刷新白板')
+                return dispatch_status.task_status(self.root,task)
             if b.get('op')=='check':
                 doc=self.read(False)
                 checked_at=datetime.now().isoformat(' ',timespec='seconds')
@@ -131,6 +135,23 @@ class Store:
             if b.get('op')=='version_history':
                 import catalog
                 return catalog.inspect(self.root,b.get('project'),history=True)
+            if b.get('op')=='project_doc':
+                action=b.get('action')
+                if action in ('index','read','compare','source','source_folder'):
+                    doc=self.read()
+                    rows=studio.entries(self.root,headers_only=True,kinds={'项目','归属','交付'})
+                    pid=b.get('project_id','')
+                    if action=='index':return project_docs.index(self.root,doc,rows,pid,b.get('tid',''))
+                    if action=='read':return project_docs.read(self.root,doc,rows,pid,b.get('id',''))
+                    if action=='compare':return project_docs.compare(self.root,doc,rows,pid,b.get('id',''))
+                    item=project_docs.read_source(self.root,doc,rows,pid,b.get('source',''))
+                    if action=='source_folder':
+                        os.startfile(str(child(self.root,item['source']).parent))
+                        return {}
+                    return item
+                res=project_docs.edit(self.root,b,'主人')
+                self.sig=None
+                return res
             if b.get('op')=='studio':
                 result=studio.save(self.root,b)
                 self.sig=None
@@ -190,7 +211,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=='/':
             html=(BASE/'index.html').read_text('utf-8').replace('__TOKEN__',self.server.token).replace('__WIN_TAG__',self.server.store.pin.win_tag)
             return self.send(200,'text/html',html)
-        mime={'/versions.js':'text/javascript','/rights.js':'text/javascript','/organize.js':'text/javascript','/organize.css':'text/css','/merge.js':'text/javascript','/merge.css':'text/css','/pin.js':'text/javascript','/pin.css':'text/css','/gear.js':'text/javascript','/gear.css':'text/css','/quick.js':'text/javascript','/icons.js':'text/javascript','/skills.js':'text/javascript','/quota.js':'text/javascript','/ux.js':'text/javascript','/app.js':'text/javascript','/style.css':'text/css','/moon.svg':'image/svg+xml'}
+        mime={'/project_docs.js':'text/javascript','/versions.js':'text/javascript','/rights.js':'text/javascript','/organize.js':'text/javascript','/organize.css':'text/css','/merge.js':'text/javascript','/merge.css':'text/css','/pin.js':'text/javascript','/pin.css':'text/css','/gear.js':'text/javascript','/gear.css':'text/css','/quick.js':'text/javascript','/icons.js':'text/javascript','/skills.js':'text/javascript','/quota.js':'text/javascript','/ux.js':'text/javascript','/app.js':'text/javascript','/style.css':'text/css','/moon.svg':'image/svg+xml'}
         if self.path in mime:
             return self.send(200,mime[self.path],(BASE/self.path[1:]).read_bytes())
         self.send_error(404)

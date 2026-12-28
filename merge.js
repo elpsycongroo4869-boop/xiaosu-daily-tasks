@@ -1,4 +1,4 @@
-/* T022 (V0.5.8) · Unclaimed task batch merge planning, confirmation & real sub-item progress UI. */
+/* Unclaimed task batch merge planning, confirmation & real sub-item progress UI. */
 let mergePlanCache=null;
 
 function mergeData(){

@@ -1,10 +1,10 @@
-"""T029 · Single project release journal. Only index metadata is replayed."""
+"""Single project release journal. Only index metadata is replayed."""
 from actions import ensure,clean,child
 import json,hashlib,re
 import studio
 from datetime import datetime
 
-BUILD='0.5.16-open-source-preview'
+BUILD='0.5.21-open-source-preview'
 KINDS=('工程规则','修改权','合并验收','版本决议','并行分工','工程归并')
 def sha(raw):
     return hashlib.sha256(raw).hexdigest()
@@ -27,7 +27,7 @@ def integrity(root,rows,workspace):
             if sha(child(root,studio.AREA+'/'+ref+'.md').read_bytes())!=r['checksum']:
                 return '索引记录指纹冲突'
         except OSError:return '索引校验未同步'
-    if any(r.get('schema') in ('0.5.13', '0.5.14', '0.5.15-open-source-preview', BUILD) and r['key'] not in seen for r in records.values()):
+    if any(r.get('schema') in ('0.5.13', '0.5.14', '0.5.15-open-source-preview', '0.5.16-open-source-preview', '0.5.17', '0.5.18', BUILD) and r['key'] not in seen for r in records.values()):
         return '索引缺少校验凭证'
     return ''
 

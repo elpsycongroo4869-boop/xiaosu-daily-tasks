@@ -1,13 +1,20 @@
 """A one-shot turn, invoked by a local AI host. No background polling, model calls or network."""
-import studio, quota_guard, ownership
+import studio, quota_guard, ownership, prerequisites, project_docs, dispatch_status
 import argparse,json,sys,uuid,re
 from pathlib import Path
 from board import Store,locate
-from actions import change,ensure,ROOM,child
+from actions import change,ensure,ROOM,child,version
+from ledger import snapshot, task_with_bodies
 from member_hosts import host_for
 
 def dispatch(root, action, who, tid='', rev='', text='', to='', key='', continuous=False,
-             probe=None, now=None, strict_quota=False, project='', accept='', release='', artifact=''):
+             probe=None, now=None, strict_quota=False, project='', accept='', release='', artifact='', requires=None,
+             outcome='', observed_at=''):
+    if action=='dispatch-record':
+        ensure(re.fullmatch('[a-f0-9]{32}',key),'每次写入需唯一 --key（32位小写十六进制）')
+        return dispatch_status.record(root, who, tid, rev, key, outcome, observed_at)
+    if action=='claim-check':
+        return claim_check(root, who, tid, probe, now, strict_quota)
     s=Store(root).read()
     members={m['name']:m['quota'] for m in s['members']}
     ensure(who in members and re.fullmatch(r'[\w·-]+',who),'成员未登记')
@@ -26,30 +33,42 @@ def dispatch(root, action, who, tid='', rev='', text='', to='', key='', continuo
             ready=t['state']=='待接手' and t['owner']==who and members[who]!='冷却中' and gate['auto_dispatch_allowed']
             g=ownership.cached_task(root,s,rows,t,rights_cache)
             wait=g['wait'] if g else ''
-            ready=ready and not wait
-            result.append(dict(write_wait=wait,accept_required=bool(g),id=t['id'],state=t['state'],title=t['title'],owner=t['owner'],mode=t['mode'],
+            dep_status=prerequisites.status(s,t)
+            ready=ready and not wait and not dep_status['blocked']
+            reason=dep_status['reason'] if dep_status['blocked'] else (wait or (
+                '已可接手' if ready else '成员冷却中' if t['owner']==who and members[who]=='冷却中'
+                else gate['reason'] if t['owner']==who and t['state']=='待接手' else ''))
+            result.append(dict(write_wait=wait,prerequisite_status=dep_status,ready_reason=reason,accept_required=bool(g),id=t['id'],state=t['state'],title=t['title'],owner=t['owner'],mode=t['mode'],
                 version=t['version'],ready=ready,
                 quota_state=gate['state'] if t['owner']==who else '',
                 quota_reason=gate['reason'] if (t['owner']==who and not ready and t['state']=='待接手') else '',
                 latest=next((n['summary'] for n in t['notes'] if n['kind'] in ('指令','简报')),'')))
-        if action=='ready':return [r for r in result if r['ready']]
+        if action=='ready':return [r for r in result if r['ready']][:1]
         return result
-    if action=='show':
+    if action in ('show','dispatch-status'):
         t=lookup(s,tid)
+        evidence=dispatch_status.claim_evidence(root,t)
+        status=dispatch_status.task_status(root,t,evidence)
+        if action=='dispatch-status':
+            return status
         context=studio.context(root,tid)
         rows=studio.entries(root)
         context['project']=ownership.project_of(rows,t)
-        return dict(t,write_right=ownership.cached_task(root,s,rows,t,{}),**context)
+        return dict(t,claim_info=evidence[1],dispatch_status=status,write_right=ownership.cached_task(root,s,rows,t,{}),prerequisite_status=prerequisites.status(s,t),project_docs=project_docs.context(root,s,rows,t),**context)
     ensure(re.fullmatch('[a-f0-9]{32}',key),'每次写入需唯一 --key（32位小写十六进制）')
     if action=='new':
         ensure(sec,'由秘书创建委托')
-        return change(root,dict(op='new',project=project,owner=to or who,key=key,text=text,mode='持续推进' if continuous else '逐步确认'),
+        return change(root,dict(op='new',project=project,owner=to or who,key=key,text=text,prerequisites=requires or '',mode='持续推进' if continuous else '逐步确认'),
                       who,meter_probe=reader,now=now)
     if next(child(root,ROOM).glob('*_'+key+'.md'),None):
         return '该次操作已记录'
     t=lookup(s,tid)
     base=dict(accept=accept,release=release,artifact=artifact,file=t['file'],version=rev,key=key,op='update',text=text,mode=t['mode'],owner=who)
     ensure(rev==t['version'],'有新进展，先重新读取')
+    if action=='prerequisites':
+        ensure(sec,'由当前秘书安排前置任务')
+        ensure(requires is not None,'请使用 --requires 指定前置任务，空字符串可清除')
+        return change(root,dict(base,op='prerequisites',prerequisites=requires),who)
     if action=='cancel':
         ensure(sec and text.strip(),'仅秘书代办，须写明用户明确取消的原话')
         base['op']='cancel'
@@ -87,6 +106,32 @@ def dispatch(root, action, who, tid='', rev='', text='', to='', key='', continuo
             result+='。接棒条未写入，收件箱仍按正式记录查询'
     return result
 
+def claim_check(root, who, tid, probe, now, strict_quota):
+    s=snapshot(root,current_only=True)
+    members={m['name']:m['quota'] for m in s['members']}
+    ensure(who in members and re.fullmatch(r'[\w·-]+',who),'成员未登记')
+    t=lookup(s,tid)
+    # One task's formal notes are needed to reproduce the current claim version.
+    t=task_with_bodies(root,t,[])
+    ensure(t is not None,'本单状态原件无法读取')
+    _,claim=dispatch_status.claim_evidence(root,t)
+    result=dict(id=tid,owner=t['owner'],state=t['state'],version=version(t),claim_info=claim)
+    if t['owner']!=who or t['state']!='待接手':
+        reason='当前负责人不是本人' if t['owner']!=who else '当前任务状态为'+t['state']
+        return dict(result,ready=False,reasons=[reason],accept_required=False)
+    right=ownership.cached_task(root,s,studio.entries(root,headers_only=True),t,{})
+    wait=ownership.reason(right,tid,who) if right else ''
+    deps=prerequisites.status(s,t)
+    decision=quota_guard.evaluate_member(root,who,doc=s,probe=probe or quota_guard.read_platform_raw,now=now,
+                                         max_age=quota_guard.DISPATCH_MAX_AGE_SECONDS)
+    allowed=decision['gate']['strict_claim_allowed' if strict_quota else 'claim_allowed']
+    reasons=[message for blocked,message in (
+        (members[who]=='冷却中','当前成员冷却中'),(deps['blocked'],deps['reason']),
+        (bool(wait),wait),(not decision['boundary']['clear'],'本人已有在手任务'),
+        (not allowed,decision['gate']['reason'])) if blocked]
+    return dict(result,ready=not reasons,reasons=reasons,accept_required=bool(right))
+
+
 def lookup(s,tid):
     t=next((t for t in s['tasks'] if t['id']==tid),None)
     ensure(t and not t['duplicate'],'任务已移走或重号，停止执行')
@@ -94,9 +139,11 @@ def lookup(s,tid):
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('action',choices=['inbox','ready','show','new','claim','progress','handoff','ask','pause','finish','cancel','key'])
-    for name in ('who','tid','rev','text','to','key','project','accept','release','artifact'):
+    p.add_argument('action',choices=['inbox','ready','show','claim-check','dispatch-record','dispatch-status','new','claim','progress','handoff','ask','pause','finish','cancel','prerequisites','key'])
+    for name in ('who','tid','rev','text','to','key','project','accept','release','artifact','outcome'):
         p.add_argument('--'+name,default='')
+    p.add_argument('--observed-at', default='')
+    p.add_argument('--requires',default=None)
     p.add_argument('--continuous',action='store_true')
     p.add_argument('--strict-quota',action='store_true')
     p.add_argument('--quota-json',default='',help='仅用于隔离模拟测试注入双窗口 JSON')

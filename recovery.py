@@ -1,5 +1,5 @@
 """One authorized text turn at a time. No jobs are inferred from third-party files."""
-import studio, quota_guard
+import studio, quota_guard, prerequisites
 import time,os,threading,tempfile,json,subprocess,uuid,hashlib
 from pathlib import Path
 from datetime import datetime
@@ -29,7 +29,7 @@ def valid(d,now,root=None,who='',doc=None):
         and all(0<r['remaining']<=100 and (not r.get('reset') or r['reset']>now) for r in rows))
 def eligible(s,g):
     t=next((x for x in s['tasks'] if x['file']==g['file']),None)
-    return t if t and not t['duplicate'] and t['owner']==g['who'] and t['state']=='待接手' and t['mode']=='持续推进' and version(t)==g['version'] and not any(x['owner']==g['who'] and x['state']=='进行中' for x in s['tasks']) else None
+    return t if t and not t['duplicate'] and t['owner']==g['who'] and t['state']=='待接手' and t['mode']=='持续推进' and version(t)==g['version'] and not any(x['owner']==g['who'] and x['state']=='进行中' for x in s['tasks']) and not prerequisites.status(s,t)['blocked'] else None
 def invoke(who,task,doc=None):
     host=host_for(doc,who) if doc else (who if who in ('Antigravity','Codex') else '')
     ensure(host in ('Antigravity','Codex'),'当前宿主不支持自动文字续跑')

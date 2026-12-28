@@ -32,7 +32,7 @@ async function signals(){
 }
 function retryButton(t){
  if(sig.grants.some(g=>g.file===t.file))return btn('disarm','取消自动续跑','stop');
- return !t.duplicate&&t.state==='待接手'&&t.mode==='持续推进'&&['Antigravity','Codex'].includes(hostOf(t.owner))?btn('arm','额度可用时续跑','play'):''
+ return !t.duplicate&&!t.prerequisite_status?.blocked&&t.state==='待接手'&&t.mode==='持续推进'&&['Antigravity','Codex'].includes(hostOf(t.owner))?btn('arm','额度可用时续跑','play'):''
 }
 async function permit(op){
  if(op==='arm'&&!confirm('仅授权此成员在额度可用时，用本机 CLI 处理这张卡和最近三条交接的文字分析。每五分钟检查一次，仅执行一轮，结果等你拍板。确认开启？'))return;

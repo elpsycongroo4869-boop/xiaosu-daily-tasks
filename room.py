@@ -8,7 +8,7 @@ import sys
 from uuid import uuid4
 
 from actions import DATA, ROOM, ARCH, child, clean, ensure, put, version
-from ledger import _files, _read, _fields, _scalar, _recipients, _time, snapshot, GOAL
+from ledger import _files, _read, _read_frontmatter, task_with_bodies, _fields, _scalar, _recipients, _time, snapshot, GOAL
 
 TOPICS = ROOM + '/01_讨论中'
 BOX = ROOM + '/02_接棒箱'
@@ -30,12 +30,12 @@ def _write(root, area, kind, who, people, ref, text, **extra):
     return path.relative_to(root).as_posix()
 
 
-def _items(root, area, issues, pattern=''):
+def _items(root, area, issues, pattern='', *, header_only=False):
     folder = child(root, area)
     for path in _files(folder, issues):
         if pattern and pattern not in path.name:
             continue
-        raw = _read(path, issues)
+        raw = (_read_frontmatter if header_only else _read)(path, issues)
         if not raw:
             continue
         try:
@@ -50,11 +50,12 @@ def _items(root, area, issues, pattern=''):
             issues.append(f'{path.name} 缺少有效的会议前言，已跳过')
 
 
-def _source(root,t):
+def _source(root,t, *, header_only=False):
     """Only trust a state-bearing event as the source of a handoff."""
     for n in t['notes']:
         if n['kind'] in ('简报','指令') and n['time'] >= t['created'] and n['time'] and n['to']==t['owner']:
-            head = _read(child(root,n['file']),[]).partition('\n---\n')[0]
+            reader = _read_frontmatter if header_only else _read
+            head = reader(child(root,n['file']),[]).partition('\n---\n')[0]
             fields = _fields(head)
             if fields.get('owner')==t['owner'] and fields.get('state')=='待接手':
                 return n
@@ -144,9 +145,9 @@ def review_rows(root, doc, *, reads=None, decisions=None):
                        owner_read=bool(read.get('read')),owner_read_at=read.get('time',''))
 
 
-def _decisions(root,issues):
+def _decisions(root,issues, *, header_only=False):
     decisions=[]
-    for f in _items(root, DECISIONS, issues):
+    for f in _items(root, DECISIONS, issues, header_only=header_only):
         ref = f.get('topic') or f.get('related_task','')
         if (f.get('kind')=='拍板' and f.get('confirmed_by')=='主人' and f.get('evidence','').strip()
                 and re.fullmatch('[TD][0-9]+',ref)):
@@ -156,24 +157,35 @@ def _decisions(root,issues):
     return decisions
 
 
-def overview(root: Path, doc: dict):
+def overview(root: Path, doc: dict, *, header_only=False, member=None):
     """Owner-facing summaries only. No topic or reference bodies."""
     issues, handoffs = [], []
-    decisions=_decisions(root,issues)
+    decisions=_decisions(root,issues,header_only=header_only)
     members = {m['name'] for m in doc['members']}
-    pending = {t['id']:t for t in doc['tasks'] if not t['duplicate'] and t['state']=='待接手' and t['owner'] in members}
+    pending = {t['id']:t for t in doc['tasks'] if not t['duplicate'] and t['state']=='待接手' and t['owner'] in members and (member is None or t['owner']==member)}
     pointers = {}
+    mismatches = set()
+    pending_versions = {}
     if pending:
-        for f in _items(root, BOX, issues):
+        for f in _items(root, BOX, issues, header_only=header_only):
             t = pending.get(f.get('related_task'))
             if not t or f.get('kind')!='接棒' or f['to']!=[t['owner']]:
                 continue
-            n = _source(root,t)
-            if (f.get('version')==(t.get('version') or version(t)) and
-                    f.get('source')==n['file'] and f['from']==n['who']):
+            n = _source(root,t,header_only=header_only)
+            if f.get('source')!=n['file'] or f['from']!=n['who']:
+                mismatches.add(t['id'])
+                continue
+            if t['id'] not in pending_versions:
+                full = task_with_bodies(root,t,issues) if header_only else t
+                pending_versions[t['id']] = (full.get('version') or version(full)) if full else None
+            if f.get('version') and f['version']==pending_versions[t['id']]:
                 pointers[t['id']] = f['file']
+            else:
+                mismatches.add(t['id'])
+    if header_only:
+        issues.extend(tid+' 接棒指针需核对，已显示正式来源' for tid in sorted(mismatches-pointers.keys()))
     for tid,t in pending.items():
-        n = _source(root,t)
+        n = _source(root,t,header_only=header_only)
         handoffs.append(dict(id=tid,who=n['who'],to=t['owner'],time=n['time'],
                              summary=n['summary'],file=pointers.get(tid,n['file'])))
     return dict(decisions=decisions[::-1],handoffs=sorted(handoffs,key=lambda h:h['time'],reverse=True),issues=issues)

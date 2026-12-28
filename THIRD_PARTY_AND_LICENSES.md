@@ -1,6 +1,6 @@
 # THIRD_PARTY_AND_LICENSES.md · 依赖与素材来源核验
 
-> 核验版本：`0.5.16-open-source-preview`
+> 核验版本：`0.5.21-open-source-preview`
 
 ## 1. 运行时与第三方包依赖
 

@@ -1,10 +1,11 @@
 """主人视图只保留结论、执行流水和可追溯的时间。"""
 import re
+import dispatch_status
 
 from datetime import datetime
 from actions import child,ROOM,DATA,ensure,locked,version,put,clean
-from ledger import snapshot,_read,_fields,_state
-import room, studio, skills, quota_guard, organize, merge, model_gear
+from ledger import snapshot
+import room, studio, skills, quota_guard, organize, merge, model_gear, prerequisites, project_docs
 
 
 DUTY='08_晨笺值班'
@@ -30,37 +31,8 @@ def receipts(root):
     return sorted(rows,key=lambda x:x['time'],reverse=True)
 
 def claim_info(root,t):
-    """T019: Verify whether target owner has a real claim/work receipt on disk (compatible with legacy relay claims)."""
-    owner=t.get('owner') or ''
-    if not owner or t.get('duplicate'):
-        return dict(verified=False,who=owner,time='',file='',summary='',kind='')
-    last_dispatch=''
-    for n in t.get('notes',[]):
-        if n.get('kind') in ('指令','简报') and n.get('file'):
-            head=_read(child(root,n['file']),[]).partition('\n---\n')[0]
-            f=_fields(head)
-            if f.get('state')=='待接手' and f.get('owner')==owner:
-                last_dispatch=n.get('time','')
-                break
-    for n in t.get('notes',[]):
-        if n.get('who')!=owner or not n.get('file'):
-            continue
-        if last_dispatch and n.get('time','')<last_dispatch:
-            continue
-        fname=n['file']
-        head=_read(child(root,fname),[]).partition('\n---\n')[0]
-        f=_fields(head)
-        is_claim=('_已接手_' in fname or f.get('claim_verified')=='true' or (n.get('kind')=='简报' and f.get('state')=='进行中'))
-        if is_claim:
-            return dict(verified=True,who=owner,time=n.get('time',''),file=fname,summary=n.get('summary',''),kind='relay_claim')
-    for r in t.get('reports',[]):
-        if r.get('who')!=owner:
-            continue
-        if last_dispatch and r.get('time','')<last_dispatch:
-            continue
-        if _state(r.get('status',''))=='进行中':
-            return dict(verified=True,who=owner,time=r.get('time',''),file=r.get('file',''),summary=r.get('text','') or r.get('status',''),kind='report')
-    return dict(verified=False,who=owner,time='',file='',summary='',kind='')
+    return dispatch_status.claim_evidence(root,t)[1] or dict(verified=False,who=t['owner'])
+
 
 def _bulletins(root,doc,reads,decisions=None):
     by_id={t['id']:t for t in doc['tasks'] if not t['duplicate']}
@@ -80,7 +52,7 @@ def _bulletins(root,doc,reads,decisions=None):
     return sorted(news,key=lambda x:x['time'],reverse=True)
 
 def digest(root,doc):
-    """T020: Lightweight digest for 60-second checks without full-screen redraws or model calls."""
+    """Lightweight digest for 60-second checks without full-screen redraws or model calls."""
     rows=studio.entries(root)
     reads=studio.bulletin_reads(rows)
     bullets=_bulletins(root,doc,reads)
@@ -106,14 +78,17 @@ def project(root,doc,meters=None):
         notes=[n for n in t['notes'] if n['kind'] in ('交接','指令','简报')]
         g=rights.get(ownership.project_of(records,t))
         wait=ownership.reason(g,t['id'],t['owner']) if g and t['state']=='待接手' else ''
-        return dict(t,write_wait=wait,notes=notes,updated=room.action_time(t),claim_info=claim_info(root,t))
+        evidence=dispatch_status.claim_evidence(root,t)
+        return dict(t,write_wait=wait,notes=notes,updated=room.action_time(t),
+                    claim_info=evidence[1],dispatch_status=dispatch_status.task_status(root,t,evidence),
+                    prerequisite_status=prerequisites.status(doc,t))
     skill_view=skills.view(root,doc)
     qg_view=quota_guard.view(root,doc,meters=meters)
     org_view=organize.view(root,doc,rows=records,bulletins=news)
     merge_view=merge.view(root,doc,rows=records)
     gear_view=model_gear.view(root,doc,rows=records,qg_view=qg_view)
     return dict(doc,checked_at=datetime.now().isoformat(' ',timespec='seconds'),
-        rights=rights,records=records,skills=skill_view,quota_guard=qg_view,organize=org_view,merges=merge_view,gear=gear_view,tasks=[clip(t) for t in doc['tasks']],notes=[],
+        rights=rights,records=records,project_ids=project_docs.projects(records),skills=skill_view,quota_guard=qg_view,organize=org_view,merges=merge_view,gear=gear_view,tasks=[clip(t) for t in doc['tasks']],notes=[],
         bulletins=news,
         decisions=view['decisions'],handoffs=view['handoffs'],receipts=receipts(root),
         issues=doc['issues']+view['issues']+skill_view['issues']+qg_view['issues'])

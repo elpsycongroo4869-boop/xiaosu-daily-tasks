@@ -61,7 +61,7 @@ def change(root, body, actor='主人', meters=None, meter_probe=None, now=None):
         for folder in (data,room,arch):
             if folder.exists() and next(folder.glob('*_'+key+'.md'),None):
                 return '该次操作已记录'
-        import studio, ownership
+        import studio, ownership, prerequisites
         s=snapshot(root)
         sec=s['secretary']
         names=[m['name'] for m in s['members']]
@@ -97,6 +97,9 @@ def change(root, body, actor='主人', meters=None, meter_probe=None, now=None):
             ids=[int(m[1]) for d in (data,room,arch) if d.exists() for f in d.iterdir()
                  if (m:=re.search(r'(?<![A-Za-z0-9])T(\d{1,8})(?!\d)',f.name))]
             tid='T%03d'%(1+max(ids,default=0))
+            deps=prerequisites.validate(s,tid,body.get('prerequisites',''))
+            deps_line='前置任务：'+','.join(deps)+'\n' if deps else ''
+            dep_status=prerequisites.status(s,dict(id=tid,prerequisites=deps))
             title=text.splitlines()[0][:65].strip()
             state='待接手' if owner else '想法'
             name=re.sub(r'[^\w一-龥-]','',title)[:15] or '随记'
@@ -113,7 +116,7 @@ def change(root, body, actor='主人', meters=None, meter_probe=None, now=None):
                 ensure(any(r['kind']=='项目' and r['project']==project for r in studio.entries(root)),'项目不存在')
             extra_note = f'\n【主人授权越过额度门槛派单：{qres["override_reason"]}】' if qres and qres.get('overridden') else ''
             put(child(data,f'{pri}_{tid}_任务_{name}_{key}.md'),
-                f'编号：{tid}\n优先级：{pri}\n标题：{title}\n状态：{state}\n参与成员：{owner}\n负责人：{owner or "无"}\n推进方式：{mode}\n创建时间：{now_str}\n派单人：{actor}\n{project_line}任务目标：\n{text}{extra_note}')
+                f'编号：{tid}\n优先级：{pri}\n标题：{title}\n状态：{state}\n参与成员：{owner}\n负责人：{owner or "无"}\n推进方式：{mode}\n创建时间：{now_str}\n派单人：{actor}\n{project_line}{deps_line}任务目标：\n{text}{extra_note}')
             if qres and qres.get('overridden'):
                 import quota_guard
                 ov_key=hashlib.sha256(f'{key}:quota_override'.encode()).hexdigest()[:32]
@@ -121,6 +124,7 @@ def change(root, body, actor='主人', meters=None, meter_probe=None, now=None):
             if project:
                 try:studio.append(root,'归属',project,tid=tid,project=project)
                 except OSError:return f'{tid} 已创建，请在详情重新选择项目'
+            if owner and dep_status['blocked']:return f'{tid} 已入队 · '+dep_status['reason']
             if owner and queue_reason:return f'{tid} 已入队，未授权开工 · {queue_reason}'
             if qres and qres.get('overridden'):
                 return f'{tid} 已按主人授权交给{owner}（越过额度门槛并留痕）'
@@ -170,6 +174,16 @@ def change(root, body, actor='主人', meters=None, meter_probe=None, now=None):
                 sig=ownership.digest((payload.rstrip()+'\n').encode('utf8'))
                 studio.append(root,text=summary,receipt=dst.relative_to(root).as_posix(),signature=sig,**guard)
             put(dst,payload)
+        if op=='prerequisites':
+            ensure(actor in ('主人',sec),'请由主人或当前秘书安排前置任务')
+            ensure(t['state'] in prerequisites.EDITABLE,'当前任务状态不允许修改前置任务')
+            ensure('prerequisites' in body,'请明确提供前置任务设置')
+            deps=prerequisites.validate(s,tid,body.get('prerequisites',''))
+            if deps==t.get('prerequisites',[]) and not t.get('prerequisite_error'):
+                return '前置任务已是当前设置'
+            event('前置任务已更新 · '+('、'.join(deps) if deps else '无'),t['owner'] or sec,
+                  extra='action: prerequisites\nprerequisites: '+json.dumps(','.join(deps))+'\n')
+            return '已更新前置任务'
         if op=='cancel' or op=='archive':
             ensure(op=='cancel' or t['state']=='已完成')
             ownership.prepare(root,s,rows,t,actor,body,False,op,now_str)
@@ -199,6 +213,10 @@ def change(root, body, actor='主人', meters=None, meter_probe=None, now=None):
         if is_claim:
             ensure(t['state']=='待接手' and t['owner']==owner==actor and body.get('claim_receipt') is True,
                    '仅目标成员实际接单后才进入「进行中」，换人请先派为「待接手」')
+            ensure(not any(x['id']!=tid and not x['duplicate'] and x['owner']==actor and x['state']=='进行中'
+                           for x in s['tasks']),'本轮已有进行中任务，须先安全交付')
+            dep_status=prerequisites.status(s,t)
+            ensure(not dep_status['blocked'],dep_status['reason'])
         guard=ownership.prepare(root,s,rows,t,actor,body,is_claim,state,now_str)
         queue_reason=''
         if state=='待接手':
@@ -214,9 +232,12 @@ def change(root, body, actor='主人', meters=None, meter_probe=None, now=None):
         if is_claim:
             safe_actor = re.sub(r'[^\w一-龥·-]', '', actor)[:16] or '成员'
             claim_msg = msg if (msg and '已接手' in msg and tid in msg) else (f'{tid} · {actor} 已接手 · {msg}' if msg else f'{tid} · {actor} 已接手开始制作（{now_str[:16]}）')
-            event(claim_msg, owner or sec, extra=f'state: {state}\nowner: {owner or "无"}\nmode: {mode}\nclaim_verified: true\n', file_tag=f'已接手_{safe_actor}')
+            event(claim_msg, owner or sec, extra=f'state: {state}\nowner: {owner or "无"}\nmode: {mode}\nclaim_verified: true\nclaim_base_version: {body["version"]}\nclaim_task_file: {t["file"]}\n', file_tag=f'已接手_{safe_actor}')
             return f'{tid} 已由{actor}接手并写入验真回执'
         event(msg or f'{state} · {owner or "未指定"} · {mode}',owner or sec,extra=f'state: {state}\nowner: {owner or "无"}\nmode: {mode}\n')
+        if state=='待接手':
+            dep_status=prerequisites.status(s,t)
+            if dep_status['blocked']:return '已入队 · '+dep_status['reason']
         if queue_reason and not guard:return '待接棒 · '+queue_reason
         return '安排已按主人授权写入会议室（已记录越过门槛审计）' if qres and qres.get('overridden') else '安排已写入会议室'
 

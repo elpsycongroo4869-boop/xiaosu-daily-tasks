@@ -43,7 +43,12 @@
 - **账本与写入**：`ledger.py`（只读快照）、`actions.py`（原子写入与并发锁）、`public_view.py`（视图投影与已阅状态）
 - **回合制 CLI**：`room.py`（收件箱、议题、拍板）、`relay.py`（派接交办结单）、`studio.py`（工作台交付与经验）、`skills_cli.py`（Skill 核验同步）
 - **专题模块**：`organize.py` / `organize.js`（秘书简报整理）、`merge.py` / `merge.js`（未接手任务无损归并）、`ownership.py` / `rights.js` / `catalog.py` / `versions.js`（项目写权与版本索引）、`quota_guard.py` / `quota.js` / `limits.py` / `recovery.py`（可选额度读取与停派门槛）、`model_gear.py` / `gear.js`（可选档位策略视图）、`pin_win.py` / `pin.js`（独立窗口置顶）、`duty_archive.py`（只读历史档案查询）
-- **开源初始化与自检**：`init_board.py`、`selftest.py`
+- **新增 0.5.21 模块**：`desk.py`（当前会务视图）、`archive_room.py` / `shelf.py`（只读档案检索与月卡索引）、`current_entry.py`（唯一现行入口校验）、`prerequisites.py`（前置任务依赖）、`project_docs.py` / `project_docs.js`（项目文档系统）、`dispatch_status.py`（发出/接手双旗与只读对账）、`minimum_wake.py`（最小唤醒策略、单次预留账本与只读核销；无生产自动发送适配器）。
+- **开源初始化与自检**：`init_board.py`、`member_hosts.py`、`selftest.py`
+
+## 宿主能力边界（最小唤醒）
+
+部分宿主 CLI 已支持读取账户或模型组额度与低档模型列表，但目前仍缺乏覆盖全部相关会话的发送前原子空闲守卫，也缺乏把额度计时启动归因到某次调用的事件。因此 `minimum_wake.py` 仅保留独立偏好开关、额度只读查看、单次预留与只读核销逻辑，不执行真实自动唤醒发送。
 
 ## 安全边界说明
 

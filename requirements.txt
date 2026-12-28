@@ -1,11 +1,11 @@
-# 小苏的每日任务 (0.5.16-open-source-preview)
+# 小苏的每日任务 (0.5.21-open-source-preview)
 #
 # No third-party PyPI packages are required.
 # This project uses Python 3.11+ standard library only.
 # Frontend assets use vanilla HTML/CSS/JavaScript with no npm build step.
 #
 # Minimum runtime:
-#   - Windows 10/11 (primary tested target; stdlib core runs elsewhere with minor launcher notes)
+#   - Windows 10/11 REQUIRED (uses stdlib msvcrt file locking; macOS/Linux not yet supported)
 #   - Python >= 3.11 (with `py` launcher recommended on Windows)
 #   - Optional: Microsoft Edge or Google Chrome (for app-window mode; falls back to default browser)
 #   - Optional: Google Drive Desktop (or any local folder synced between your devices)

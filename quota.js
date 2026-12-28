@@ -1,6 +1,6 @@
 'use strict';
 
-// T026 · 可调双窗口额度储备与任务边界自动停派（前端视图与交互模块）
+// 可调双窗口额度储备与任务边界自动停派（前端视图与交互模块）
 let qgState = null;
 
 function qgData() {
@@ -112,6 +112,28 @@ async function refreshQuotaEval(force = false) {
   } catch {
     // Keep last truthful snapshot on transient error.
   }
+}
+
+function minimumWakeEnabled(name, minutes) {
+  return records('最小唤醒偏好').find(r=>r.who===name&&r.minutes===minutes)?.on === true;
+}
+
+function minimumWakeSection() {
+  const hosts = ['Codex','Antigravity'].map(h=>[memberByHost(h),h]).filter(([name])=>name && names().includes(name));
+  return hdr('额度恢复后最小唤醒') +
+    '<p>各窗口默认关闭。当前只能保存偏好并核对额度，计时状态、宿主空闲和最低档尚未验真，自动唤醒停用。</p>' +
+    hosts.map(([name,host])=>{
+      const q = qgMember(name)?.quota;
+      const prefs = [[300,'5h','5 小时'],[10080,'weekly','周额度']].map(([minutes,window,label])=>{
+        const on = minimumWakeEnabled(name,minutes);
+        const reset = q?.windows?.[window]?.reset_text || '未知';
+        const fact = q?.status === 'ok' ? '预计重置 ' : '最近记录的重置时间 ';
+        return `<div><small>${esc(label + ' · ' + fact + reset)}</small>
+          ${btn('minimum-wake-pref',label + (on ? ' · 已允许' : ' · 关闭'),'clock',on?'active':'',name+'|'+minutes)}</div>`;
+      }).join('');
+      return `<section class="panel"><div class="flex">${person(name)}<strong>${esc(host)}</strong></div>
+        <div class="tools">${prefs}</div><small>额度最后核验 ${esc(q?.read_at_text || '未知')}</small></section>`;
+    }).join('');
 }
 
 function qgAutoSection() {

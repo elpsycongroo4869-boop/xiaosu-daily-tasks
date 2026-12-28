@@ -3,18 +3,29 @@ from datetime import datetime
 from pathlib import Path
 import json, re, difflib, time, uuid
 from actions import child, ensure, clean, put, locked
-from ledger import snapshot
+from ledger import snapshot, _read_frontmatter
 from member_hosts import QUOTA_SOURCES, host_for
 AREA='09_项目工作台'
-def entries(root):
+def entries(root, *, headers_only=False, issues=None, kinds=None):
     folder=child(root,AREA)
     out=[]
     for p in sorted(folder.glob('*.md')):
         if p.is_symlink():continue
-        raw=p.read_text('utf-8-sig')
+        if kinds is not None and not any('_'+kind+'_' in p.name for kind in kinds):continue
+        raw=_read_frontmatter(p,issues if issues is not None else []) if headers_only else p.read_text('utf-8-sig')
         if not raw.startswith('---\nrecord: '):continue
-        head,body=raw.split('\n---\n',1)
-        row=json.loads(head.split('record: ',1)[1])
+        if headers_only:
+            head,body=raw.splitlines()[1],''
+        else:
+            head,body=raw.split('\n---\n',1)
+        try:
+            row=json.loads(head.split('record: ',1)[1])
+        except ValueError:
+            if not headers_only:
+                raise
+            if issues is not None:
+                issues.append(p.name+' 项目工作台前言待核对')
+            continue
         row.update(key=p.stem,text=body.strip())
         out.append(row)
     return out
@@ -39,8 +50,8 @@ def context(root,tid):
     rows=entries(root)
     name=project(rows,tid)
     return dict(project=name,required=[r['text'] for r in rules(rows,name)])
-def inbox(root,who,doc):
-    rows=entries(root)
+def inbox(root,who,doc, *, rows=None, include_workflows=True):
+    rows=entries(root) if rows is None else rows
     seen={r['ref'] for r in rows if r['kind']=='已读'}
     result=dict(replies=[],wake=[],required={})
     for t in doc['tasks']:
@@ -48,9 +59,10 @@ def inbox(root,who,doc):
             name=project(rows,t['id'])
             if name:result['required'][name]=[r['text'] for r in rules(rows,name)]
     if who==doc['secretary']:
-        import organize, merge
-        result['organize_requests']=organize.inbox_items(rows,doc)
-        result['merge_candidates']=merge.candidates(root,doc,rows=rows)
+        if include_workflows:
+            import organize, merge
+            result['organize_requests']=organize.inbox_items(rows,doc)
+            result['merge_candidates']=merge.candidates(root,doc,rows=rows)
         for r in rows:
             if r['key'] in seen:continue
             if r['kind']=='回复':result['replies'].append(r)
@@ -63,7 +75,7 @@ def enabled(rows,who,minutes):
     return next((r['on'] for r in reversed(rows) if r['kind']=='偏好' and r['who']==who and r['minutes']==minutes),False)
 
 def observe(root,who,meter,now=None):
-    # Only queue a suggestion for the secretary. Never calls a model. Respects T026 dual-window thresholds and deduplicates wakes.
+    # Only queue a suggestion for the secretary. Never calls a model. Respects dual-window thresholds and deduplicates wakes.
     import quota_guard
     now=int(time.time() if now is None else now)
     windows=(meter or {}).get('windows',[])
@@ -162,6 +174,14 @@ def save(root,b,who='主人'):
         elif kind=='岗位':
             ensure(member in {m['name'] for m in doc['members']} and len(text)<=14)
             append(root,kind,text,who=member,req_key=req_key)
+        elif kind=='最小唤醒偏好':
+            from minimum_wake import SOURCES, WINDOWS
+            ensure(who=='主人' and host_for(doc, member) in SOURCES and member in {m['name'] for m in doc['members']},
+                   '仅主人可设置已登记宿主的最小唤醒')
+            ensure(b.get('minutes') in WINDOWS.values() and type(b.get('on')) is bool,
+                   '请指定 5 小时或周窗口及开关')
+            on=b['on']
+            append(root,kind,'允许' if on else '关闭',who=member,minutes=b['minutes'],on=on,req_key=req_key)
         elif kind=='偏好':
             ensure(host_for(doc, member) in QUOTA_SOURCES and b['minutes'] in (300,10080))
             on=b.get('on') is True

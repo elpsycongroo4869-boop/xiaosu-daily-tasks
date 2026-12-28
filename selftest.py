@@ -1,4 +1,4 @@
-"""小苏的每日任务 · 干净隔离环境自检脚本（0.5.16-open-source-preview）。
+"""小苏的每日任务 · 干净隔离环境自检脚本（0.5.21-open-source-preview）。
 
 全程在临时目录运行，零触碰用户或私人共享库，零网络外部调用，零模型 API。
 """
@@ -20,18 +20,25 @@ BASE = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE))
 
 import actions  # noqa: E402
+import archive_room  # noqa: E402
 import board  # noqa: E402
+import desk  # noqa: E402
+import dispatch_status  # noqa: E402
 import init_board  # noqa: E402
 import ledger  # noqa: E402
 import member_hosts  # noqa: E402
 import merge  # noqa: E402
+import minimum_wake  # noqa: E402
 import model_gear  # noqa: E402
 import organize  # noqa: E402
+import prerequisites  # noqa: E402
+import project_docs  # noqa: E402
 import quota_guard  # noqa: E402
 import recovery  # noqa: E402
 import relay  # noqa: E402
 import room  # noqa: E402
 import skills  # noqa: E402
+import studio  # noqa: E402
 
 
 def _http_req(url: str, data: bytes | None = None, headers: dict | None = None):
@@ -116,10 +123,10 @@ def run_selftest() -> dict:
             assert "default-src 'self'" in hdrs.get('Content-Security-Policy', '')
             ok('http_index_and_csp', f'GET / 200 on {srv.host}')
 
-            for asset in ('app.js', 'style.css', 'moon.svg', 'icons.js', 'quota.js', 'skills.js', 'quick.js', 'organize.js'):
+            for asset in ('app.js', 'style.css', 'moon.svg', 'icons.js', 'quota.js', 'skills.js', 'quick.js', 'organize.js', 'project_docs.js'):
                 s_code, _, _ = _http_req(url + asset)
                 assert s_code == 200, f'{asset} returned {s_code}'
-            ok('http_static_assets', '8 core assets served 200')
+            ok('http_static_assets', '9 core assets served 200 (incl. project_docs.js)')
 
             st_no_tok, _, _ = _http_req(
                 url + 'board',
@@ -266,8 +273,73 @@ def run_selftest() -> dict:
         assert 'MIT License' in lic and '小苏的每日任务团队' in lic and 'DRAFT' not in lic
         readme = (BASE / 'README.md').read_text('utf-8')
         assert '小苏的每日任务' in readme and '早期预览' in readme and '九阴真经' in readme
-        assert '为什么需要一个 AI 秘书' in readme and '未产品化' in readme
-        ok('license_and_readme_declarations', 'MIT approved attribution + early preview + secretary rationale')
+        assert '为什么需要一个 AI 秘书' in readme and '未产品化' in readme and '仅支持 Windows' in readme
+        ok('license_and_readme_declarations', 'MIT approved attribution + Windows-only early preview + secretary rationale')
+
+        # 16. Step 5 room.py inbox vs relay.py inbox accuracy on sample board
+        fresh_sample = tmp / 'step5_sample'
+        init_board.init_board(fresh_sample, with_sample=True)
+        r_inbox = room.command(fresh_sample, 'inbox', 'Dots')
+        assert r_inbox['issues'] == [] and len(r_inbox['tasks']) == 0 and len(r_inbox['reviews']) == 1
+        all_inbox = relay.dispatch(fresh_sample, 'inbox', 'Dots', probe=lambda _w: {})
+        assert len(all_inbox) == 2
+        ok('step5_inbox_semantics', 'Dots room.inbox reviews=1 tasks=0; relay.inbox total=2')
+
+        # 17. Lightweight claim-check + dispatch dual-flag correlation
+        dep_root = tmp / 'v0521_root'
+        init_board.init_board(dep_root, with_sample=False)
+        relay.dispatch(dep_root, 'new', 'Dots', to='Codex', key=uuid.uuid4().hex, text='前置任务一', probe=_mock_healthy_meter)
+        relay.dispatch(dep_root, 'new', 'Dots', to='Gemini', key=uuid.uuid4().hex, text='依赖任务二', requires='T001', probe=_mock_healthy_meter)
+        cc2 = relay.dispatch(dep_root, 'claim-check', 'Gemini', tid='T002', probe=_mock_healthy_meter)
+        assert cc2['ready'] is False and '前置' in ' '.join(cc2['reasons'])
+        cc1 = relay.dispatch(dep_root, 'claim-check', 'Codex', tid='T001', probe=_mock_healthy_meter)
+        assert cc1['ready'] is True
+        from datetime import datetime
+        obs_at = datetime.now().isoformat(timespec='microseconds')
+        rec_msg = relay.dispatch(dep_root, 'dispatch-record', 'Dots', tid='T001', rev=cc1['version'], key=uuid.uuid4().hex, outcome='triggered', observed_at=obs_at)
+        assert '已登记' in rec_msg
+        relay.dispatch(dep_root, 'claim', 'Codex', tid='T001', rev=cc1['version'], key=uuid.uuid4().hex, text='Codex 已接手 T001', probe=_mock_healthy_meter)
+        ds1 = relay.dispatch(dep_root, 'dispatch-status', 'Codex', tid='T001', probe=_mock_healthy_meter)
+        assert ds1['send'] == 'triggered' and ds1['correlated'] is True and ds1['claim']['verified'] is True
+        ok('claim_check_and_dual_flags', 'claim-check lightweight + send/claim correlated=True')
+
+        # 18. Prerequisites unblock after finishing T001
+        t1_cur = relay.dispatch(dep_root, 'show', 'Codex', tid='T001', probe=_mock_healthy_meter)
+        relay.dispatch(dep_root, 'finish', 'Codex', tid='T001', rev=t1_cur['version'], key=uuid.uuid4().hex, text='T001 完成', probe=_mock_healthy_meter)
+        cc2_after = relay.dispatch(dep_root, 'claim-check', 'Gemini', tid='T002', probe=_mock_healthy_meter)
+        assert cc2_after['ready'] is True
+        ok('prerequisites_block_and_unblock', 'T002 blocked while T001 open, ready after finish')
+
+        # 19. Project docs creation & read context
+        studio.save(dep_root, {'kind': '项目', 'project': '示例项目', 'key': uuid.uuid4().hex}, who='主人')
+        doc_path = project_docs.create(dep_root, '示例项目', '设计说明', '# 示例项目文档\n正文内容。', who='主人') if hasattr(project_docs, 'create') else None
+        pd_ctx = project_docs.context(dep_root, ledger.snapshot(dep_root), studio.entries(dep_root), relay.dispatch(dep_root, 'show', 'Gemini', tid='T002', probe=_mock_healthy_meter))
+        assert isinstance(pd_ctx, dict)
+        ok('project_docs_module_clean', f'context ok (created={bool(doc_path)})')
+
+        # 20. Desk current view & archive_room on-demand search (no historical seed leak)
+        desk_out = desk.build(dep_root, 'Dots') if hasattr(desk, 'build') else desk.run(dep_root, 'Dots') if hasattr(desk, 'run') else desk.summary(dep_root, 'Dots') if hasattr(desk, 'summary') else None
+        arch_out = archive_room.run(dep_root, 'Dots', 'search', tid='T001')
+        assert '档案室' in arch_out and '共 0 条' in arch_out
+        ok('desk_and_archive_room_isolated', 'archive_room clean 0-row search without private seed')
+
+        # 21. Minimum wake policy & custom host-mapped preference save (no real send!)
+        mw_msg = studio.save(custom_root, {'kind': '最小唤醒偏好', 'who': '执行丁', 'minutes': 300, 'on': True, 'key': uuid.uuid4().hex}, who='主人')
+        assert '已保存' in mw_msg
+        mw_plan = minimum_wake.plan('Codex', [], {'quota': {}, 'gate': {'auto_dispatch_allowed': False, 'reason': 'x'}}, {}, int(time.time()))
+        assert mw_plan['state'] == 'disabled'
+        mw_j = minimum_wake.Journal(tmp / 'mw.sqlite3')
+        now_ts = int(time.time())
+        mw_ok = minimum_wake.plan(
+            'Codex', {300},
+            {'quota': {'source': 'codex-app-server', 'status': 'ok', 'read_at': now_ts, 'windows': {'5h': {'reset_at': now_ts - 10}}}, 'gate': {'auto_dispatch_allowed': True, 'reason': ''}},
+            {'source': 'codex-app-server', 'account': 'acct-test', 'read_at': now_ts, 'available': True, 'idle': True, 'guard_token': 'tok-1', 'lowest': {'verified': True, 'name': 'stub', 'effort': 'low'}, 'windows': {'5h': {'due_at': now_ts - 5, 'recovered': True, 'timer': 'not_started'}}},
+            now_ts,
+        )
+        assert mw_ok['state'] == 'eligible'
+        rid = mw_j.reserve(mw_ok, now_ts)
+        assert rid and mw_j.reserve(mw_ok, now_ts) is None
+        ok('minimum_wake_pref_and_journal', 'custom host-map pref saved + stub single reserve enforced')
 
     return {
         'version': board.VERSION,

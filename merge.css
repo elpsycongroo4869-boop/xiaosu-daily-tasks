@@ -1,4 +1,4 @@
-/* V0.5.8 (T022) · 同项目同成员未认领任务归并独立样式（零改动 T049 style.css） */
+/* 同项目同成员未认领任务归并独立样式 */
 .mg-bar{background:var(--card,#fff);border:1px solid var(--line,#e6dfd3);border-radius:14px;padding:14px 16px;margin:12px 0 14px;display:flex;flex-direction:column;gap:10px}
 .mg-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px}
 .mg-head small{color:var(--muted,#6b6257);font-size:12.5px}
