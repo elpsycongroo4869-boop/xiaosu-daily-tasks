@@ -1,0 +1,5 @@
+/* V0.5.9 (T016) · 顶栏一键置顶开关独立样式（零改动 T049 style.css） */
+#pinBtn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#pinBtn .pin-dot{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.45}
+#pinBtn.active{background:#fff4df;color:#9a5b00;border-color:#e5b96b}
+#pinBtn.active .pin-dot{background:#c98a2c;opacity:1}

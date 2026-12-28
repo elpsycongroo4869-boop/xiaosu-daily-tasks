@@ -1,0 +1,15 @@
+/* V0.5.8 (T022) · 同项目同成员未认领任务归并独立样式（零改动 T049 style.css） */
+.mg-bar{background:var(--card,#fff);border:1px solid var(--line,#e6dfd3);border-radius:14px;padding:14px 16px;margin:12px 0 14px;display:flex;flex-direction:column;gap:10px}
+.mg-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px}
+.mg-head small{color:var(--muted,#6b6257);font-size:12.5px}
+.mg-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;background:#fbf8f2;border:1px solid var(--line,#e6dfd3)}
+.mg-row small{display:block;color:var(--muted,#6b6257);margin-top:3px}
+.mg-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:12px;background:#f3efe8;color:#6b6257;margin-left:6px}
+.mg-prog{background:#fff4df;color:#9a5b00}
+.mg-batch{border:1px solid var(--line,#e6dfd3);border-radius:10px;padding:10px 12px;background:#fff}
+.mg-batch summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px}
+.mg-subs{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding-top:8px;border-top:1px dashed var(--line,#e6dfd3)}
+.mg-sub{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.mg-picks{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.mg-pick{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.mg-preview{margin:8px 0}

@@ -1,0 +1,24 @@
+/* V0.5.7 (T043) · 待拍板页秘书整理请求、状态追踪与四类归组独立样式（零改动 T049 style.css） */
+.org-bar{background:var(--card,#fff);border:1px solid var(--line,#e6dfd3);border-radius:14px;padding:14px 16px;margin:12px 0 14px}
+.org-bar-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.org-bar-title{display:flex;align-items:center;gap:10px;font-size:15px}
+.org-bar-meta{margin:8px 0 0;font-size:13px;color:var(--muted,#6b6257);line-height:1.5}
+.org-pill{display:inline-flex;align-items:center;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid transparent}
+.org-wait{background:#fff4df;color:#9a5b00;border-color:#f0cf93}
+.org-busy{background:#e8f2ff;color:#1d5ca8;border-color:#b8d4f7}
+.org-done{background:#e7f6ec;color:#1f6e3d;border-color:#b3dfc1}
+.org-idle{background:#f3efe8;color:#6b6257;border-color:#dfd6c8}
+.org-board{display:flex;flex-direction:column;gap:16px;margin-top:8px}
+.org-overview{background:#fbf8f2;border-left:3px solid #c98a2c;padding:10px 14px;border-radius:8px;margin:0;font-size:14px}
+.org-group{display:flex;flex-direction:column;gap:10px}
+.org-group h4{margin:0;display:flex;align-items:center;gap:8px;font-size:15px}
+.org-card{background:var(--card,#fff);border:1px solid var(--line,#e6dfd3);border-radius:12px;padding:14px 16px}
+.org-dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 16px;margin:10px 0 0}
+.org-dl dt{font-size:12px;color:var(--muted,#6b6257);font-weight:600;margin-bottom:2px}
+.org-dl dd{margin:0;font-size:13.5px;line-height:1.5}
+.org-orig{margin-top:10px;border-top:1px dashed var(--line,#e6dfd3);padding-top:8px}
+.org-orig summary{cursor:pointer;font-size:13px;color:var(--muted,#6b6257)}
+.org-pre{white-space:pre-wrap;word-break:break-word;background:#faf7f1;border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.55;margin:8px 0 0;max-height:260px;overflow:auto}
+
+.org-bulletin-action{margin:0 0 6px;font-size:14px;line-height:1.5}
+.org-bulletin-source{display:block;color:var(--muted,#6b6257);overflow-wrap:anywhere}

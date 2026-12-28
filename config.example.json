@@ -1,0 +1,4 @@
+{
+  "shared_root": "",
+  "note": "Copy this file to config.json and set shared_root to your own local folder (for example a Google Drive synced directory). Never commit config.json."
+}

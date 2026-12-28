@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="session" content="__TOKEN__"><meta name="win-tag" content="__WIN_TAG__">
+<link rel="icon" href="moon.svg"><title>小苏的每日任务 · 0.5.16-open-source-preview</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="organize.css"><link rel="stylesheet" href="merge.css"><link rel="stylesheet" href="pin.css"><link rel="stylesheet" href="gear.css"><script defer src="icons.js"></script><script defer src="quick.js"></script><script defer src="skills.js"></script><script defer src="quota.js"></script><script defer src="ux.js"></script><script defer src="versions.js"></script><script defer src="rights.js"></script><script defer src="organize.js"></script><script defer src="merge.js"></script><script defer src="pin.js"></script><script defer src="gear.js"></script><script defer src="app.js"></script></head>
+<body>
+<header><div class="frame">
+<button class="brand" data-act="page" data-param="总览"><img src="moon.svg" width="39" height="39" alt="">小苏的每日任务</button>
+<nav id="nav" aria-label="工作台"></nav>
+<div class="utilities">
+<button class="quiet" id="folders" data-act="projects" data-i="folder">项目</button>
+<label class="search"><span data-i="search"></span><input id="search" type="search" placeholder="搜索任务、项目、资料" aria-label="搜索"><kbd>Ctrl K</kbd></label>
+<button class="quiet" id="pinBtn" data-act="pin-toggle" aria-pressed="false" title="将本白板独立窗口一键置顶">置顶</button>
+<button class="quiet" id="refreshBtn" aria-label="刷新" title="手动刷新" data-act="reload" data-i="refresh"><span class="refresh-dot" id="refreshDot" hidden></span></button>
+<button class="quiet" aria-label="成员设置" title="成员设置" data-act="settings" data-i="settings"></button>
+<button class="gold" data-act="compose" data-i="plus">新委托</button></div></div></header>
+<div class="ux-bar"><div class="frame ux-bar-inner">
+<div class="ux-nav-group">
+<button class="ux-back-btn" id="backBtn" data-act="nav-back" disabled title="已在起点，无可返回上一级"></button>
+<span class="ux-crumb" id="uxCrumb"></span>
+</div>
+<div class="ux-sync-group">
+<span class="ux-sync-pill" id="sync" aria-live="polite">准备读取…</span>
+<button class="ux-check-toggle" id="checkToggle" data-act="ux-toggle-check" title="每分钟仅在窗口打开时轻量检查变更，不调用模型"></button>
+</div>
+</div></div>
+<main class="frame">
+<div id="mast"><h2 id="heading"></h2></div>
+<div id="warnings"></div><section id="content"></section>
+<section id="draftBox" hidden>
+<div class="flex"><h3><span data-i="edit"></span>随手记</h3><button class="link" data-act="page" data-param="备忘">我的备忘<span data-i="right"></span></button></div>
+<textarea rows="2" id="draft" placeholder="此刻的想法，或想交给团队的事…" aria-label="备忘或委托内容" maxlength="6000"></textarea>
+<div class="flex"><small><span>回车记下</span> <span>Ctrl + 回车交办</span></small><button data-act="save" id="save">先记下</button><button data-act="give" class="ink" id="give"></button></div></section>
+<span hidden id="date"></span><section hidden id="signs"></section>
+</main>
+<dialog id="modal" aria-labelledby="dialogTitle"></dialog><div role="status" id="toast" popover="manual"></div>
+</body></html>
+

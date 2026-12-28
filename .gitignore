@@ -1,0 +1,46 @@
+# Local user configuration & personal shared data (NEVER commit)
+config.json
+board_data/
+examples/generated_*/
+*.local.json
+
+# Runtime caches, locks, logs, and local databases
+__pycache__/
+*.py[cod]
+*.so
+*.tmp
+*.lck
+*.log
+*.sqlite3
+*.sqlite
+*.db
+*_profile/
+XiaosuBoardApp/
+
+# Secrets & credentials
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*secret*
+*token*
+*credentials*
+
+# Cloud Drive shortcut stubs & OS/IDE clutter
+*.gdoc
+*.gsheet
+*.gslides
+*.lnk
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+
+# Local captures, build outputs & archives
+screenshots/
+evidence/
+tmp/
+dist/
+*.zip
